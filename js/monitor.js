@@ -27,7 +27,8 @@
       return `<div class="sprint-goal${done ? ' is-complete' : ''}">
         <dt>${e(goal.nome)}</dt>
         <dd>
-          <div class="sprint-remaining"><strong>${number(goal.residuo)}</strong><span>${done ? 'Centrato' : 'pt'}</span></div>
+          <div class="sprint-remaining">${done ? '<strong>OK</strong>'
+            : `<strong>−${number(goal.residuo)}</strong><span>${goal.residuo === 1 ? 'punto' : 'punti'}</span>`}</div>
           <progress aria-label="Avanzamento ${e(goal.nome)}" max="${goal.obiettivo}" value="${goal.avanzamento}"></progress>
         </dd>
       </div>`;

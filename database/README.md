@@ -153,6 +153,14 @@ La configurazione iniziale si ricava con il motore mensile da una lettura
 coerente di novembre. Importi iniziali e prove production restano privati.
 Nessuna modifica a catalogo, obiettivi mensili, viste o tabelle operative.
 
+La migrazione `20261128163629_monitor_rettifica_sprint_novembre.sql`
+aggiunge `punti_iniziali_rettifica` nella stessa tabella privata, ammesso
+solo per la metrica Extra Gara P.IVA (21). Il lettore conserva il campo
+precedente e proietta quello nuovo solo dal 28 al 30 novembre Europe/Rome.
+Il riferimento effettivo, acquisito in sola lettura col motore mensile,
+resta in `.backup-private/sprint-monitor-20261128/`. Il file privato
+`attiva.sql` inizializza una sola riga con controllo su retry e scadenza.
+
 **Revisione18–19/11 applicata e riletta come20261119123037:**
 `20261118223737_monitor_diretto_supabase.sql` aggiunge soltanto lo schema privato
 `mirox_monitor_privato` e due funzioni, senza tabelle/trigger/policy sulle sorgenti.

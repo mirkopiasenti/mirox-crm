@@ -5,16 +5,29 @@
   'use strict';
   const sprintGoals = [[9,'Mobile',30], [12,'Fisso',8], [21,'Business',12], [13,'Luce & Gas',5]];
 
+  function sprintGoal(nome, obiettivo, points, initial) {
+    const earned = Math.round(points * 100) - Math.round(initial * 100);
+    return {nome, obiettivo, avanzamento:Math.max(0, Math.min(obiettivo, earned / 100)),
+      residuo:Math.max(0, obiettivo * 100 - earned) / 100};
+  }
+
   function sprintRows(metrics, monthly, date) {
     if (date < '2026-11-24' || date >= '2026-12-01') return null;
+    const extra = metrics.find(metric => metric.id === 21)?.regola?.mirox_sprint_novembre_2026_rettifica;
+    if (date >= '2026-11-28' && Number.isFinite(extra)) {
+      const points = monthly.find(row => row.id === 21)?.punteggio;
+      if (!Number.isFinite(points)) return null;
+      return sprintGoals.map(([id, nome, obiettivo]) => id === 21
+        ? sprintGoal('Partita IVA', 2, points, extra)
+        : {nome, obiettivo, avanzamento:obiettivo, residuo:0});
+    }
+
     const goals = [];
     for (const [id, nome, obiettivo] of sprintGoals) {
       const initial = metrics.find(metric => metric.id === id)?.regola?.mirox_sprint_novembre_2026;
       const points = monthly.find(row => row.id === id)?.punteggio;
       if (!Number.isFinite(initial) || !Number.isFinite(points)) return null;
-      const earned = Math.round(points * 100) - Math.round(initial * 100);
-      goals.push({nome, obiettivo, avanzamento:Math.max(0, Math.min(obiettivo, earned / 100)),
-        residuo:Math.max(0, obiettivo * 100 - earned) / 100});
+      goals.push(sprintGoal(nome, obiettivo, points, initial));
     }
     return goals;
   }

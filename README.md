@@ -56,6 +56,11 @@ mensili rilevati all’attivazione e segue le regole dell’Avanzamento Mensile.
 Il 1° dicembre a mezzanotte (Europe/Rome) torna la vista mensile consueta.
 L’aggiornamento web arriva tramite il manifest già usato dalla postazione.
 
+**Rettifica 28/11:** Mobile, Fisso e Luce & Gas mostrano
+un OK verde. Partita IVA riparte da −2 punti rispetto al totale Extra Gara
+P.IVA rilevato il 28/11 e sottrae gli incrementi decimali. A traguardo
+raggiunto mostra OK. La scadenza resta il 30 novembre.
+
 **Intervallo30secondi,19/11 — pubblicato:** su richiesta
 del proprietario il nuovo helper passa da3s a30s (90%letture Supabase in meno),
 con prima lettura immediata e nessuna sovrapposizione. Avviso45s/obsoleto90s

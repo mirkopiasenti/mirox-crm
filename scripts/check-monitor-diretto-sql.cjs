@@ -129,7 +129,7 @@ async function insert(table,row){const keys=Object.keys(row);await query(`INSERT
     codice_rivenditore:'9001415852',punteggio_extra_gara_totale:5,numero_telefono:'RISERVATO'});
   await insert('post_vendita_controllo_allarmi',{contratto_id:allarme,stato:'OK'});
   await insert('post_vendita_controllo_allarmi',{contratto_id:cid,stato:'KO'});
-  await insert('gara_metriche',{id:3,nome:'EXTRA GARA P.IVA',tabella:'avanzamento_extra_piva',ordine:3,
+  await insert('gara_metriche',{id:21,nome:'EXTRA GARA P.IVA',tabella:'avanzamento_extra_piva',ordine:3,
     regola:{cluster:'Business'},attiva:true});
   await db.exec(fs.readFileSync('database/20261127144802_allarmi_data_attivazione.sql','utf8'));
   await check("SELECT stato FROM public.post_vendita_controllo_allarmi WHERE data_attivazione IS NULL ORDER BY stato",[{stato:'KO'},{stato:'OK'}]);
@@ -152,5 +152,27 @@ async function insert(table,row){const keys=Object.keys(row);await query(`INSERT
   assert.equal(Report.build(minimize(activated)).mensile.find(r=>r.nome==='EXTRA GARA P.IVA').punti,6);
   checks+=5;
   await db.exec('RESET ROLE');
+  const rettifica=fs.readFileSync('database/20261128163629_monitor_rettifica_sprint_novembre.sql','utf8');
+  await db.exec(rettifica);
+  await denied('UPDATE mirox_monitor_privato.sprint_novembre_2026 SET punti_iniziali_rettifica=6 WHERE metrica_id=1');
+  await query('INSERT INTO mirox_monitor_privato.sprint_novembre_2026(metrica_id,punti_iniziali) VALUES (21,1)');
+  const priorRevision=(await read()).revisione;
+  await query('UPDATE mirox_monitor_privato.sprint_novembre_2026 SET punti_iniziali_rettifica=6 WHERE metrica_id=21');
+  await db.exec('SET ROLE anon');
+  await denied('SELECT punti_iniziali_rettifica FROM mirox_monitor_privato.sprint_novembre_2026');
+  await denied('SELECT public.mirox_monitor_leggi($1,NULL)',['b'.repeat(64)]);
+  const revised=await read(priorRevision);
+  if(day>='2026-11-28'&&day<'2026-12-01'){
+    const after=minimize(revised);
+    assert.equal(after.metriche.find(m=>m.id===21).regola.mirox_sprint_novembre_2026,1);
+    assert.equal(after.metriche.find(m=>m.id===21).regola.mirox_sprint_novembre_2026_rettifica,6);
+    assert.equal(Report.build(after).sprint.find(row=>row.nome==='Partita IVA').residuo,2);
+    assert.equal((await read(revised.revisione)).invariato,true);
+  }else{
+    assert.ok(!JSON.stringify(await read()).includes('mirox_sprint_novembre_2026_rettifica'));
+  }
+  checks+=4;
+  await db.exec('RESET ROLE');
+  await check('SELECT regola FROM public.gara_metriche WHERE id=21',[{regola:{cluster:'Business'}}]);
   console.log('Monitor diretto SQL: '+checks+' verifiche riuscite ('+Math.round(performance.now()-t0)+'ms), nessun collegamento production.');
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>db.close());

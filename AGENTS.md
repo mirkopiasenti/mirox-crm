@@ -342,6 +342,14 @@ privata e mai inseriti negli asset. La UI mostra il mensile consueto se manca
 la configurazione completa o si passa al 1° dicembre, ora italiana.
 Schema/grant operativi, CC, obiettivi Dashboard e frequenza letture invariati.
 
+Rettifica TV del 28/11/2026. Mobile, Fisso e Luce & Gas
+mostrano OK verde fisso. Partita IVA ha un nuovo obiettivo di due punti a
+partire dal totale Extra Gara P.IVA rilevato in sola lettura il 28/11.
+Il residuo si aggiorna col delta dei punti mensili correnti e conserva due
+decimali; a zero o oltre il traguardo mostra OK. La base resta nella tabella
+privata dello sprint. La proiezione precedente rimane compatibile con i
+client v2, la correzione si spegne il 1° dicembre Europe/Rome.
+
 Revisione richiesta18/11 per ridurre quasi a zero Netlify: nuova postazione
 legge una RPC Supabase dedicata con la credenziale dispositivo esistente;
 nessun utente operativo, service_role o segreto nel browser. La RPC pubblica

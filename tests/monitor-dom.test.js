@@ -111,7 +111,7 @@ test('sprint sul Monitor: usa i KPI correnti, mostra i traguardi e torna al mens
   assert.equal(node('monitorMonth').hidden,true);
   assert.equal(node('monitorSprint').hidden,false);
   assert.equal(node('sprintScore').textContent,'0/4');
-  assert.match(node('sprintGoals').innerHTML,/<strong>30<\/strong>/);
+  assert.match(node('sprintGoals').innerHTML,/<strong>−30<\/strong>/);
   x.state.now+=1000;
   p.contratti.push(
     {...p.contratti[0],id:'business',punteggio_gara_totale:1.25,punteggio_extra_gara_totale:13},
@@ -121,7 +121,7 @@ test('sprint sul Monitor: usa i KPI correnti, mostra i traguardi e torna al mens
   p.post.energia=[{contratto_id:'energia',stato:'Rifiutato'}];
   await refresh(p);
   assert.equal(node('sprintScore').textContent,'2/4');
-  assert.match(node('sprintGoals').innerHTML,/<strong>28,75<\/strong>/);
+  assert.match(node('sprintGoals').innerHTML,/<strong>−28,75<\/strong>/);
   assert.match(node('sprintGoals').innerHTML,/<progress aria-label="Avanzamento Business" max="12" value="12"/);
   assert.match(node('sprintGoals').innerHTML,/<progress aria-label="Avanzamento Luce &amp; Gas" max="5" value="0"/);
 
@@ -137,4 +137,43 @@ test('sprint sul Monitor: usa i KPI correnti, mostra i traguardi e torna al mens
   assert.equal(node('monitorData').hidden,false);
   assert.equal(node('monitorMonth').hidden,false);
   assert.equal(node('monthTitle').textContent,'dicembre 2026');
+});
+
+test('rettifica sprint: tre OK fissi e due punti Extra Gara P.IVA da recuperare',async()=>{
+  const x=await page({now:Date.parse('2026-11-28T12:00:00Z')});
+  const p=directFixture('2026-11-28');
+  p.metriche=[{
+    id:21,nome:'EXTRA GARA P.IVA',tabella:'avanzamento_extra_piva',
+    regola:{cluster:'Business',mirox_sprint_novembre_2026:0,mirox_sprint_novembre_2026_rettifica:1}
+  }];
+  const node=id=>x.document.getElementById(id);
+  async function refresh(){
+    const stamp=new Date(x.state.now+=1000).toISOString();
+    x.state.value={stato:'attivo',snapshot:{...p,revisione:stamp,aggiornato_il:stamp,verificato_il:stamp}};
+    x.timers.shift()();
+    await flush();
+    return node('sprintGoals').innerHTML;
+  }
+
+  let html=await refresh();
+  assert.equal(node('monitorSprint').hidden,false);
+  assert.equal(node('sprintScore').textContent,'3/4');
+  const completed=Array.from(html.matchAll(/<div class="sprint-goal is-complete">\s*<dt>(.*?)<\/dt>/g),match=>match[1]);
+  assert.deepEqual(completed,['Mobile','Fisso','Luce &amp; Gas']);
+  assert.equal((html.match(/<strong>OK<\/strong>/g)||[]).length,3);
+  assert.match(html,/<dt>Partita IVA<\/dt>[\s\S]*?<strong>−2<\/strong><span>punti<\/span>/);
+
+  const sale={...p.contratti[0],id:'nuovo',punteggio_gara_totale:9,punteggio_extra_gara_totale:1};
+  p.contratti.push(sale);
+  assert.match(await refresh(),/<strong>−1<\/strong><span>punto<\/span>/);
+  sale.punteggio_extra_gara_totale=1.5;
+  assert.match(await refresh(),/<strong>−0,5<\/strong>/);
+  p.contratti.push({...sale,id:'eccedenza',punteggio_extra_gara_totale:1});
+  assert.equal(((await refresh()).match(/<strong>OK<\/strong>/g)||[]).length,4);
+  assert.equal(node('sprintScore').textContent,'4/4');
+  p.data='2026-12-01';
+  x.state.now=Date.parse('2026-11-30T23:00:00Z');
+  await refresh();
+  assert.equal(node('monitorSprint').hidden,true);
+  assert.equal(node('monitorMonth').hidden,false);
 });

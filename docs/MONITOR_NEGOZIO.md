@@ -16,6 +16,15 @@ delle metriche. La postazione scarica HTML, CSS e JS tramite il manifest
 esistente; il servizio Windows, l’associazione e il polling funzionano con
 il pacchetto diretto già installato.
 
+### Rettifica del 28/11
+
+Mobile, Fisso e Luce & Gas mostrano OK in verde. Partita IVA mostra
+−2 punti rispetto al totale Extra Gara P.IVA rilevato alle 17:36 Europe/Rome
+del 28/11. Un nuovo punto valido fa passare il residuo a −1, un incremento
+di 1,5 lo porta a −0,5. A traguardo raggiunto compare OK. La nuova base
+resta in Supabase e segue le normali regole mensili, comprese le attivazioni
+W3 Protetti. Il 1° dicembre torna il mensile.
+
 ## Attivazioni W3 Protetti P.IVA —27/11
 
 Il lettore dati aggiunge gli Allarmi Business di Legnago attivati nel mese,
