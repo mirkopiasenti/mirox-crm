@@ -1,6 +1,13 @@
 # Stato del lavoro — Mirox CRM
 
-Aggiornato:2026-11-27. Promemoria di ripresa; non autorizza push, attivazioni o ripresa di attività sospese. Dettagli tecnici in AGENTS/README/databaseREADME e nelle guide citate.
+Aggiornato:2026-11-30. Promemoria di ripresa; non autorizza push, attivazioni o ripresa di attività sospese. Dettagli tecnici in AGENTS/README/databaseREADME e nelle guide citate.
+
+## Webhook Grokbot da import Energia —30/11
+
+- Il CSV da Verifica Contratti → Energia accoda atomicamente solo su successo e switch attivo. Ultimo import per account dopo 5 minuti, POST in background, timeout 10 secondi e ritentativi dopo 30 secondi e 2 minuti. Il cron esistente recupera la coda indipendentemente dal vecchio verificatore.
+- Pulsante **Invia webhook di prova** in Admin → Configurazioni → Catalogo Vendita. Evento `test`, conteggi a zero, ruolo attivo riletto. Segreti e URL solo Netlify Functions, contesto Production. L’attivazione richiede la configurazione del proprietario.
+- Build e 920/920 test verdi in copia isolata, SQL PGlite verde. Migrazione `20261130083130_energia_webhook.sql` applicata e riletta come `20261130083944`. Coda vuota, RLS e grant service-only verificati e impronta della RPC import storica identica. Guide aggiornate.
+- Prossimo passo dopo la pubblicazione: configurare le variabili su Netlify e collaudare la ricezione dal pulsante Admin.
 
 ## Subentri, limite codice cliente —26/11
 

@@ -86,7 +86,7 @@ function parse(input, { onlyTypes = false, requirePracticeType = false } = {}) {
   return result;
 }
 
-async function save(db, input, actor, { onlyTypes = false } = {}) {
+async function save(db, input, actor, { onlyTypes = false, queueWebhook = false } = {}) {
   let rows;
   try {
     rows = parse(input, { onlyTypes, requirePracticeType: !onlyTypes });
@@ -97,7 +97,7 @@ async function save(db, input, actor, { onlyTypes = false } = {}) {
   if (onlyTypes && !rows.some(row => Object.hasOwn(row, 'tipo_pratica'))) return {};
   const { data, error } = onlyTypes
     ? await db.rpc('vendita_energia_importa_tipi', { p_righe: rows })
-    : await db.rpc('vendita_energia_importa_csv', {
+    : await db.rpc(queueWebhook ? 'vendita_energia_importa_csv_con_webhook' : 'vendita_energia_importa_csv', {
       p_hash: createHash('sha256').update(input).digest('hex'), p_autore: actor, p_righe: rows
     });
   if (error) throw new Error('Il caricamento del CSV non è riuscito. Riprova.');

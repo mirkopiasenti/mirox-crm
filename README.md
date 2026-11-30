@@ -189,6 +189,16 @@ Durante l’import il popup mostra il caricamento fino alla conferma del databas
 
 Il 20/11 tutte le 56 pratiche Energia di novembre sono state riportate a **IN ATTESA CSV** per ripetere il test. Le 30 pratiche riaperte torneranno in **Controllo Luce & Gas** quando saranno nuovamente confermate. Vedi [Stato del lavoro](docs/STATO_LAVORO.md).
 
+### Webhook Energia per Grokbot
+
+Se abilitato, il solo import da **Verifica Contratti → In Attesa → Energia** accoda un segnale `csv_energia_importato` nella stessa transazione del CSV. L’ultimo import riuscito dello stesso utente sposta la scadenza a cinque minuti dal proprio completamento. Il POST in background contiene l’ora Europe/Rome, l’UUID dell’account Mirox, il numero di righe normalizzate acquisite e il totale delle pratiche Energia in **IN ATTESA VERIFICA** rilevato a fine import. Il payload esclude i dati dei clienti. La conferma dell’import dipende dal salvataggio del CSV.
+
+Il timeout HTTP è di 10 secondi. Dopo un errore si riprova dopo 30 secondi e, al secondo errore, dopo 2 minuti. I log Functions di Netlify riportano l’identificativo dell’invio, la data, il numero di tentativo e l’esito HTTP o un codice tecnico. Chiave, URL e risposta del destinatario restano fuori dai log. La stessa `Idempotency-Key` accompagna i tentativi di un singolo evento.
+
+Per l’attivazione, applicare prima la migrazione della coda. Sul sito Netlify **mirox-crm** impostare le tre variabili `GROKBOT_ENERGIA_WEBHOOK_*` con ambito **Functions** e contesto **Production**. Usare l’URL HTTPS fornito dal bot, la sua chiave segreta e `GROKBOT_ENERGIA_WEBHOOK_ENABLED=true`, quindi avviare un deploy. La configurazione è disattivata per impostazione predefinita.
+
+Da **Admin → Configurazioni → Catalogo Vendita → Webhook Energia**, cliccare **Invia webhook di prova**. La prova invia un singolo POST con `event: "test"`, l’account Admin e i due conteggi a zero. Il pulsante mostra l’esito HTTP di quel tentativo. Verificare la ricezione nel bot. Per disattivare, impostare `GROKBOT_ENERGIA_WEBHOOK_ENABLED=false` e pubblicare un nuovo deploy.
+
 ## Verifica automatica contratti — collaudo assistito
 
 Dal 10/11/2026 il pannello di collaudo è scollegato da **Verifica Contratti**. Il nuovo flusso Energia è descritto sopra. Le sezioni seguenti descrivono il servizio storico e il suo backend.
@@ -331,7 +341,7 @@ Tutte le functions richiedono JWT valido, eccetto i cron Netlify, `public-prenot
 | `admin-permessi-pagine` | GET/POST | admin | Utenti e ACL, audit e salvataggio atomico versionato |
 | `admin-monitor` | GET/POST | admin fresco | Elenco, codice associazione 15min e revoca postazioni monitor |
 | `monitor-kpi` | GET/POST | credenziale monitor / codice monouso | Snapshot KPI aggregati in sola lettura; POST limitato all’associazione, senza JWT operatore |
-| `admin-vendita-config` | GET / POST | **admin** | CRUD admin del catalogo |
+| `admin-vendita-config` | GET / POST | **admin** | CRUD admin del catalogo e invio di prova del webhook Energia con controllo del ruolo attivo a ogni prova |
 | `admin-kpi-vendita-consumer` | GET | **admin** | Aggrega i KPI Consumer o Business, selezionati tramite parametro `cluster`, per Mobile, Fisso, Customer Base, Luce & Gas, Allarmi e Assicurazioni; la scheda Customer Base è mostrata soltanto nel Consumer |
 | `admin-kpi-call-center` | GET | **admin** | Aggrega per giorno e operatrice chiamate Consumer e lead Business outbound, distingue nuovi appuntamenti e rischedulati, riclassifica le conversioni anticipate come vinte ed espone esiti, arretrato e presenze |
 | `crea-vendita-pratica-carrello` | POST | authenticated | Crea pratica + N contratti in stato provvisorio `bozza`, promuove i PDA e supporta le action idempotenti `finalize` / `rollback_upload_failure`. L'operatore viene sempre ricavato dal JWT. Per cluster `Turista` salva `cluster_cliente='Turista'` sui contratti, usa `Consumer` su `anagrafica` e non richiede email. Valida codice/dati Mobile e duplicati prima delle scritture; collisioni UNIQUE restituiscono 409 dopo rollback della bozza. |
@@ -340,6 +350,7 @@ Tutte le functions richiedono JWT valido, eccetto i cron Netlify, `public-prenot
 | `gestisci-vendita-contratto` | POST | authenticated | Aggiornamento/verifica/riapertura dei contratti e rimozione allegati. Accetta soltanto campi consentiti, deriva snapshot e punteggi dal catalogo e usa l'identità JWT per `controllato_da`. Action `get_note_contratto`/`add_nota_contratto` leggono/aggiungono lo storico note con ACL Verifica Contratti fresca, senza toccare il contratto; Action `get_codici_cliente` legge il registro del cliente del contratto per la sola ACL Verifica Contratti; `check_codice` e `update_pda` gestiscono controllo globale/editor dei dati PDA, collisioni e concorrenza. `riscontro_energia` registra il riscontro manuale della bolletta e convalida i dati contro il CSV |
 | `gestisci-controllo-fissi` | POST | **admin** | Corregge un esito Fisso inserito per errore riportando una pratica da `Attivo` o `KO` a `In Attivazione`, azzerando i campi di esito e registrando l'admin nell'audit. Il pulsante appare accanto allo stato e la pagina chiede conferma prima del ripristino |
 | `gestisci-controllo-lg` | POST | authenticated / **admin** per esiti manuali | Applica in batch gli esiti CSV rispettando i blocchi manuali; consente agli admin di impostare un esito motivato e protetto oppure di riattivare esplicitamente gli aggiornamenti CSV. `import_shared_csv` usa la sola ACL Verifica Contratti e alimenta entrambi i moduli |
+| `energia-webhook-background` | POST background | HMAC server-to-server | Invia i segnali Grokbot accodati dall’import Energia e registra gli esiti dei tentativi |
 | `gestisci-operazioni-post-vendita` | POST | authenticated / **admin** per rimborso manuale | Gestisce tutte le scritture dei rimborsi e l'esito Apri/Chiudi: `create_rimborso_manuale` richiede `ruolo='admin'`, mentre creazione/completamento ordinari e `mark_apri_chiudi_ko` sono disponibili agli account autenticati attivi |
 | `gestisci-subentri` | GET / POST JSON o multipart | authenticated | Due ricerche CRM, bozze idempotenti per operatore, upload PDF/JPEG/PNG (4 MiB/file), verifica allegati, generazione PDF multipagina, storico globale, duplicazione dati e signed URL di 5 minuti per PDF e allegati |
 | `gestisci-malpractis` | GET / POST | permesso compilatore_malpractis | Cerca anagrafiche, genera e archivia PDF ASK, elenca lo storico, Visualizza PDF e Duplica dati; signed URL private300s, nessun invio |
@@ -938,6 +949,9 @@ Dettagli e regole complete in [`AGENTS.md`](AGENTS.md); [`CLAUDE.md`](CLAUDE.md)
 |---|---|---|
 | `SUPABASE_URL` | sì | `https://lbgwamhjkjjfwgusafbi.supabase.co` |
 | `SUPABASE_SERVICE_ROLE_KEY` | sì | Service role key (NON la anon/publishable — solo lato server) |
+| `GROKBOT_ENERGIA_WEBHOOK_URL` | per il webhook Energia | URL HTTPS del destinatario. Solo Functions in Production |
+| `GROKBOT_ENERGIA_WEBHOOK_KEY` | per il webhook Energia | Segreto Bearer. Solo Functions in Production |
+| `GROKBOT_ENERGIA_WEBHOOK_ENABLED` | per il webhook Energia | `true` abilita import e prova Admin in Production. Default `false` |
 | `MIROX_DEPLOY_ENV` | sì nello staging | `staging`; su `main` il default e' `production` |
 | `MIROX_PUBLIC_SUPABASE_URL` | sì nello staging | URL pubblico del progetto Supabase staging, generato in `dist/js/config.js` |
 | `MIROX_PUBLIC_SUPABASE_ANON_KEY` | sì nello staging | Publishable/anon key staging; service role e secret key vengono rifiutate |
@@ -1037,7 +1051,7 @@ Il bottone **Admin** della dashboard compare soltanto agli amministratori attivi
 - **Monitor negozio** ([`admin-monitor.html`](admin-monitor.html)) — download pacchetto Windows, associazione monouso15min e revoca delle postazioni in sola visione; pubblicato05/11 con 88794dd; installazione sul PC da eseguire.
 - **Gestione Utenti** ([`admin-utenti.html`](admin-utenti.html)) — tabella `profili`: cambio ruolo admin↔operatore, abilita/disabilita, modale permessi granulari Call Center, flag `in_gara`. Un admin non può togliere il proprio ruolo né disabilitarsi
 - **Configurazione Call Center** ([`admin-call-center-config.html`](admin-call-center-config.html)) — orari settimanali, blocchi/chiusure, parametri di sistema (durata slot, anticipo, scadenze). Spostata da `moduli/call-center/configurazione.html` (eliminata)
-- **Catalogo Vendita** ([`admin-vendita-config.html`](admin-vendita-config.html)) — CRUD categorie/offerte/opzioni/reload. Ora gated dal ruolo `admin` (prima era protetto da una password client-side `1234`, rimossa)
+- **Catalogo Vendita** ([`admin-vendita-config.html`](admin-vendita-config.html)) — CRUD categorie/offerte/opzioni/reload e pulsante **Invia webhook di prova** per Energia. Accesso riservato agli amministratori.
 - **Gare & Avanzamento** ([`admin-gare.html`](admin-gare.html)) — configura metriche + obiettivi mensili per operatore + regole compenso a scaglioni + bonus una tantum. Bottone "Duplica dal mese precedente" per ripartire velocemente ad ogni cambio gara. Alimenta le tab "Gare Individuali" e "Avanzamento Mensile" del modulo `dashboard_pezzi`
 
 Il secondo reparto **KPI** contiene **Vendita - Consumer** ([`admin-kpi-vendita-consumer.html`](admin-kpi-vendita-consumer.html)), **Vendita - Business** ([`admin-kpi-vendita-business.html`](admin-kpi-vendita-business.html)) e **Call Center** ([`admin-kpi-call-center.html`](admin-kpi-call-center.html)). Le due pagine Vendita condividono le categorie `Mobile`, `Fisso`, `Luce & Gas`, `Allarmi`, `Assicurazioni` e i filtri anno/punto vendita/operatore; il Consumer aggiunge `Customer Base` tra Fisso e Luce & Gas. Il filtro operatore offre `Tutti` o un singolo profilo canonico e aggiorna immediatamente tutte le tabelle, senza un dettaglio operatori separato in fondo alla pagina. Il KPI Call Center offre filtri anno, mese, vista e operatrice, con viste giornaliera, settimanale e mensile. Su viewport mobili la sidebar diventa un menu richiudibile. Navigazione, stato attivo, profilo e logout sono generati da `js/admin-shell.js`; aspetto e adattamento responsive sono centralizzati in `css/admin-shell.css` e `css/admin-kpi.css`.
@@ -1160,7 +1174,7 @@ su `main` dopo il merge. I deploy production restano attivi.
 
 ## Schedulazioni
 
-- `cron-verifica-contratti`: ogni **minuto**, primo turno **21:00 Europe/Rome** quotidiano, riesame dei sospesi e recupero notifiche. Il verificatore storico in modalità `collaudo` elabora soltanto prove richieste esplicitamente su singoli contratti.
+- `cron-verifica-contratti`: ogni **minuto**, primo turno **21:00 Europe/Rome** quotidiano, riesame dei sospesi e recupero notifiche. Il verificatore storico in modalità `collaudo` elabora soltanto prove richieste esplicitamente su singoli contratti. Lo stesso tick risveglia il worker webhook Energia quando una consegna è imminente, indipendentemente dalla modalità del verificatore storico.
 
 - **Backup Aruba attivo**: timer systemd sul VPS ogni ora al minuto 17 UTC; controllo completo sorgenti/byte archiviati alle 03:17 UTC. Monitor Healthchecks: periodo 1 ora, tolleranza 1 ora, avvisi email per errori e assenza; entrambe le condizioni collaudate. Nessuna env var o schedule Netlify aggiunta. Vedi [`docs/BACKUP_RIPRISTINO.md`](docs/BACKUP_RIPRISTINO.md).
 - **Verifiche backup**: timer VPS giornaliero 06:47 UTC; controllo checkpoint/lifecycle e restore DB isolato una volta per trimestre. Monitor separato 24h/tolleranza 12h. Prima prova: 100 tabelle/51.313 righe identiche. Progetto Supabase per collaudo CRM completo rinviato dall'utente; nessun nuovo costo. Copia TAR cifrata sul Mac verificata senza rete: 6.585 file/1,16 GB. Custodia su supporto scollegato da completare.

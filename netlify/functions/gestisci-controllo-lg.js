@@ -1,6 +1,7 @@
 'use strict';
 
 const { requireAuth: requireBaseAuth, getAdminClient } = require('./_lib/require-auth');
+const EnergiaWebhook = require('./_lib/energia-webhook');
 const requireAuth = (event, options = {}) => requireBaseAuth(event, { ...options, endpoint: 'gestisci-controllo-lg' });
 
 const CORS_HEADERS = {
@@ -263,9 +264,12 @@ exports.handler = async (event) => {
     if (action === 'import_shared_csv' || action === 'import_tipo_pratica') {
       const profileId = authenticatedProfileId(auth);
       if (!profileId) return response(403, { success: false, error: 'Profilo non valido.' });
+      const onlyTypes = action === 'import_tipo_pratica';
+      const webhook = onlyTypes ? null : EnergiaWebhook.configuration();
       const result = await require('./_lib/energia-csv').save(supabase, body.csv, profileId, {
-        onlyTypes: action === 'import_tipo_pratica'
+        onlyTypes, queueWebhook: Boolean(webhook && !webhook.skip)
       });
+      if (webhook?.skip) EnergiaWebhook.log({ esito: webhook.skip });
       return response(200, { success: true, ...result });
     }
     return await updateCsvBatch({ supabase, auth, body });

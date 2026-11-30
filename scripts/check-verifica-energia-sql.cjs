@@ -635,7 +635,82 @@ SET LOCAL lock_timeout`).replace(/ROLLBACK;\s*$/, 'COMMIT;');
     assert.equal(await phase(wrongDay), 'in_attesa_verifica');
     assert.equal((await proof(wrongDay)).nota_csv, null);
     assert.equal(await value('SELECT numero_contratto_energia AS v FROM vendita_contratti WHERE id=$1', [wrongDay]), '0602');
-    console.log('Verifica Energia SQL: migrazione, ACL, riscontro, esiti, concorrenza ottimistica e rollback verificati.');
+
+    await db.exec('RESET ROLE');
+    await load('20261130083130_energia_webhook.sql');
+    const otherActor = fixtureId(150);
+    await query("INSERT INTO profili VALUES ($1,'operatore',true)", [otherActor]);
+    const queue = () => query(`SELECT *, extract(epoch FROM (run_at - imported_at))::int AS delay
+      FROM vendita_energia_webhook ORDER BY imported_by, imported_at`);
+    const claim = () => value('SELECT vendita_energia_webhook_claim() AS v');
+    const finish = (job, ok) => value('SELECT vendita_energia_webhook_finish($1,$2,$3) AS v', [job.id, job.claim_token, ok]);
+    const importWithWebhook = (hash, file, actor = operatore) => value(
+      'SELECT vendita_energia_importa_csv_con_webhook($1,$2,$3) AS v',
+      [hash, actor, JSON.stringify(parse(file, { requirePracticeType: true }))]
+    );
+    const validHash = 'd'.repeat(64);
+    for (const role of ['anon', 'authenticated']) {
+      await db.exec('SET ROLE ' + role);
+      await assert.rejects(queue(), { code: '42501' });
+      await assert.rejects(claim(), { code: '42501' });
+      await assert.rejects(importWithWebhook(validHash, strictCsv), { code: '42501' });
+    }
+    await db.exec('SET ROLE service_role');
+    await assert.rejects(importWithWebhook('hash invalido', strictCsv), { code: '22023' });
+    assert.deepEqual(await queue(), []);
+    await db.exec('BEGIN');
+    await importWithWebhook(validHash, strictCsv);
+    assert.equal((await queue()).length, 1);
+    await db.exec('ROLLBACK');
+    assert.deepEqual(await queue(), []);
+    assert.equal(await value('SELECT sha256 AS v FROM vendita_energia_csv WHERE singleton'), 'c'.repeat(64));
+
+    await importWithWebhook(validHash, strictCsv);
+    const [first] = await queue();
+    assert.equal(first.imported_by, operatore);
+    assert.equal(first.rows_imported, 5);
+    assert.equal(first.delay, 300);
+    assert.equal(first.attempts, 0);
+    assert.equal(await claim(), null);
+    const secondFile = strictCsv + csvRow(fiscale, '', '0610', 'Voltura', '20/11/2026', newPoint(9), 'Nuovo');
+    await setStatus('da_verificare', null, null, 'Revisione manuale', wrongDay);
+    await importWithWebhook('e'.repeat(64), secondFile);
+    const [latest] = await queue();
+    assert.equal(latest.id, first.id);
+    assert.equal(latest.rows_imported, 6);
+    assert.equal(Number(latest.pratiche_in_attesa_verifica), Number(first.pratiche_in_attesa_verifica) - 1);
+    assert.ok(Number(latest.pratiche_in_attesa_verifica) > 0);
+    assert.ok(latest.run_at > first.run_at);
+    assert.equal(latest.delay, 300);
+    await importWithWebhook('e'.repeat(64), secondFile, otherActor);
+    assert.equal((await queue()).length, 2);
+
+    const makeDue = job => query("UPDATE vendita_energia_webhook SET run_at=now() - interval '1 second' WHERE id=$1", [job.id]);
+    const secondsToRun = job => value('SELECT ceil(extract(epoch FROM (run_at - clock_timestamp())))::int AS v FROM vendita_energia_webhook WHERE id=$1', [job.id]);
+    await makeDue(latest);
+    const attempt1 = await claim();
+    assert.equal(attempt1.attempts, 1);
+    assert.equal(await claim(), null);
+    assert.equal(await finish(attempt1, false), true);
+    assert.ok([29, 30].includes(await secondsToRun(attempt1)));
+    await makeDue(latest);
+    const attempt2 = await claim();
+    assert.equal(attempt2.attempts, 2);
+    assert.equal(await finish(attempt1, true), false);
+    assert.equal(await finish(attempt2, false), true);
+    assert.ok([119, 120].includes(await secondsToRun(attempt2)));
+    await makeDue(latest);
+    const attempt3 = await claim();
+    assert.equal(attempt3.attempts, 3);
+    assert.equal(await finish(attempt3, false), true);
+    assert.equal(await claim(), null);
+    const [other] = await queue();
+    assert.equal(other.imported_by, otherActor);
+    await makeDue(other);
+    const otherAttempt = await claim();
+    assert.equal(await finish(otherAttempt, true), true);
+    assert.deepEqual(await queue(), []);
+    console.log('Verifica Energia SQL: migrazione, ACL, riscontro, esiti, coda webhook, ritentativi e rollback verificati.');
   } finally {
     await db.close();
   }

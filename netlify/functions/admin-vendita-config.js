@@ -1,5 +1,6 @@
 const { createClient } = require('@supabase/supabase-js');
 const { requireAuth } = require('./_lib/require-auth');
+const EnergiaWebhook = require('./_lib/energia-webhook');
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -765,6 +766,29 @@ async function handleAction(supabase, payload) {
   }
 }
 
+async function testEnergiaWebhook(supabase, actorId) {
+  const { data: profile, error } = await supabase.from('profili').select('id')
+    .eq('id', actorId).eq('ruolo', 'admin').eq('attivo', true).maybeSingle();
+  if (error) return response(503, { success: false, error: 'Impossibile verificare i permessi. Riprova.' });
+  if (!profile) return response(403, { success: false, error: 'Operazione riservata agli amministratori attivi.' });
+
+  const config = EnergiaWebhook.configuration();
+  if (config.skip) {
+    EnergiaWebhook.log({ event: 'test', esito: config.skip });
+    const message = config.skip === 'disattivato'
+      ? 'Webhook Energia disattivato.'
+      : 'Configurazione del webhook Energia mancante o non valida.';
+    return response(409, { success: false, error: message });
+  }
+  const result = await EnergiaWebhook.sendTest(config, profile.id);
+  if (result.ok) return response(200, { success: true, data: { status: result.status } });
+  if (result.error === 'timeout') return response(504, { success: false, error: 'Il webhook non ha risposto entro 10 secondi.' });
+  const message = result.status
+    ? `Il destinatario del webhook ha risposto HTTP ${result.status}.`
+    : 'Impossibile raggiungere il destinatario del webhook.';
+  return response(502, { success: false, error: message });
+}
+
 exports.handler = async (event) => {
   if (event.httpMethod === 'OPTIONS') {
     return { statusCode: 200, headers: CORS_HEADERS, body: '' };
@@ -816,6 +840,7 @@ exports.handler = async (event) => {
   }
 
   try {
+    if (payload?.action === 'test_energia_webhook') return await testEnergiaWebhook(supabase, auth.user.id);
     const data = await handleAction(supabase, payload);
     return response(200, { success: true, data });
   } catch (error) {

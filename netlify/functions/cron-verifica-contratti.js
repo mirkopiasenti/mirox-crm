@@ -1,11 +1,10 @@
 'use strict';
 const { getAdminClient } = require('./_lib/require-auth');
 const Worker = require('./_lib/verifica-worker');
+const EnergiaWebhook = require('./_lib/energia-webhook');
 const { checked } = require('./_lib/verifica-documenti');
 const schedule = '* * * * *';
-async function handler(event = {}, deps = {}) {
-  if (!Worker.production()) return { statusCode: 200, body: '{"skipped":true}' };
-  const db = deps.db || getAdminClient();
+async function verificaCron(db, deps) {
   try {
     if (!db) throw new Error('database');
     const cfg = await Worker.config(db);
@@ -29,5 +28,15 @@ async function handler(event = {}, deps = {}) {
     if (due.length || mail.length || uncertain.length) await (deps.nudge || Worker.nudge)();
     return { statusCode: 200, body: '{"ok":true}' };
   } catch { console.error('Verifica automatica: recupero coda non riuscito.'); return { statusCode: 500, body: '{"ok":false}' }; }
+}
+
+async function handler(event = {}, deps = {}) {
+  if (!Worker.production()) return { statusCode: 200, body: '{"skipped":true}' };
+  const db = deps.db || getAdminClient();
+  const [result] = await Promise.all([
+    verificaCron(db, deps),
+    EnergiaWebhook.recover(db, deps.energiaWebhook)
+  ]);
+  return result;
 }
 module.exports = { handler, schedule };
