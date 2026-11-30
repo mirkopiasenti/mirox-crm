@@ -42,10 +42,14 @@ test('risposte parziali, errori di schema, redirect e stream troppo grandi non d
 });
 test('minimizzazione: ID contratto pseudonimizzati, join conservati e campi clienti/credenziali rimossi',()=>{
   const p=directFixture();p.token=SECRET;p.contratti[0].codice_fiscale='RISERVATO';p.contratti[0].numero_telefono='RISERVATO';p.profili[0].username='RISERVATO';
+  p.contratti[0].tecnologia_fisso='FTTC 200 - Professional Box';
   p.fttc=[{...p.contratti[0]}];p.post.fisso=[{contratto_id:p.contratti[0].id,stato:'Attivo',tecnologia:'FTTC',codice_cliente:'RISERVATO'}];
   const safe=minimize(p);assert.equal(safe.contratti[0].id,'c1');assert.equal(safe.fttc[0].id,'c1');assert.equal(safe.post.fisso[0].contratto_id,'c1');
-  assert.doesNotMatch(JSON.stringify(safe),/RISERVATO|DA NON ESPORRE|SEGRETO|token|telefono/);assert.equal(safe.profili[0].id,p.profili[0].id);
-  assert.deepEqual(CONTRACT_FIELDS,require('../js/dashboard-report-core').CONTRACT_FIELDS.split(','));
+  assert.doesNotMatch(JSON.stringify(safe),/RISERVATO|DA NON ESPORRE|SEGRETO|token|telefono|Professional Box/);assert.equal(safe.profili[0].id,p.profili[0].id);
+  assert.equal(safe.post.fisso[0].tecnologia,'FTTC');
+  // Il monitor riceve solo la famiglia tecnica in post.fisso.
+  const dashboardFields=require('../js/dashboard-report-core').CONTRACT_FIELDS.split(',');
+  assert.deepEqual(CONTRACT_FIELDS,dashboardFields.filter(field=>field!=='tecnologia_fisso'));
 });
 test('calcolo nel browser: stessi numeri e perimetri del backend precedente, input immutati',async()=>{
   const p=directFixture(),before=structuredClone(p);const actual=Report.build(minimize(p));

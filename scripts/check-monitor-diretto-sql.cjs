@@ -174,5 +174,38 @@ async function insert(table,row){const keys=Object.keys(row);await query(`INSERT
   checks+=4;
   await db.exec('RESET ROLE');
   await check('SELECT regola FROM public.gara_metriche WHERE id=21',[{regola:{cluster:'Business'}}]);
+  const fixedSource=fs.readFileSync('database/20261117072319_flusso_fisso_verifica.sql','utf8');
+  await db.exec(fixedSource.slice(fixedSource.indexOf('CREATE OR REPLACE FUNCTION public.vendita_fisso_famiglia'),
+    fixedSource.indexOf('CREATE OR REPLACE FUNCTION public.fn_vendita_contratti_to_controllo_fissi')));
+  const pendingFttc='55555555-5555-4555-8555-555555555555';
+  const pendingFwa='66666666-6666-4666-8666-666666666666';
+  const activeExtra='77777777-7777-4777-8777-777777777777';
+  const fixedContract={operatore_id:admin,cluster_cliente:'Business',categoria_snapshot:'Fisso',
+    stato_inserimento:'inserimento',codice_rivenditore:'9001415852'};
+  await insert('vendita_contratti',{...fixedContract,id:pendingFttc,data_contratto:day+'T12:00:00Z',
+    tecnologia_fisso:'FTTC 200 - Professional Box',punteggio_gara_totale:100,punteggio_extra_gara_totale:100});
+  await insert('vendita_contratti',{...fixedContract,id:pendingFwa,data_contratto:day+'T12:00:00Z',
+    tecnologia_fisso:'FWA Indoor',punteggio_gara_totale:2,punteggio_extra_gara_totale:1.25});
+  await insert('vendita_contratti',{...fixedContract,id:activeExtra,data_contratto:'2020-01-01T12:00:00Z',
+    tecnologia_fisso:'FTTC 100',punteggio_gara_totale:3,punteggio_extra_gara_totale:0.75});
+  await insert('post_vendita_controllo_fissi',{contratto_id:activeExtra,stato:'Attivo',tecnologia:'FTTC',data_attivazione:start});
+  const prevRevision=(await read()).revisione;
+  await db.exec(fs.readFileSync('database/20261130081451_monitor_fisso_extra_piva.sql','utf8'));
+  await db.exec('SET ROLE anon');
+  const fissi=await read(prevRevision);
+  assert.equal(fissi.invariato,false);
+  assert.deepEqual(fissi.post.fisso.find(r=>r.contratto_id===pendingFttc),
+    {contratto_id:pendingFttc,stato:null,tecnologia:'FTTC'});
+  assert.ok(!fissi.post.fisso.some(r=>r.contratto_id===pendingFwa));
+  assert.doesNotMatch(JSON.stringify(fissi),/famiglia_fisso|tecnologia_fisso|Professional Box/);
+  const risultati=Report.build(minimize(fissi)).mensile;
+  assert.equal(risultati.find(r=>r.nome==='EXTRA GARA P.IVA').punti,8);
+  assert.equal(risultati.find(r=>r.nome==='FISSI').punti,6.25);
+  assert.equal((await read(fissi.revisione)).invariato,true);
+  await denied('SELECT public.mirox_monitor_leggi($1,NULL)',['b'.repeat(64)]);
+  await db.exec('RESET ROLE');
+  assert.deepEqual(await query('SELECT count(*)::int AS n FROM public.post_vendita_controllo_fissi WHERE contratto_id IN ($1,$2)',
+    [pendingFttc,pendingFwa]),[{n:0}]);
+  checks+=8;
   console.log('Monitor diretto SQL: '+checks+' verifiche riuscite ('+Math.round(performance.now()-t0)+'ms), nessun collegamento production.');
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>db.close());

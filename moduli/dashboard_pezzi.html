@@ -722,7 +722,7 @@ async function caricaDatiMensili() {
         tipo_attivazione, apri_chiudi, intestatario, switch_sim, modalita_pagamento,
         dispositivo_associato, tipo_acquisto, fascia_prezzo, finanziaria, kolme,
         reload_exchange, data_contratto, created_at, stato_controllo, stato_inserimento, reinserimento_fisso_finalizzato,
-        codice_rivenditore,
+        codice_rivenditore, tecnologia_fisso,
         punteggio_gara_offerta, punteggio_gara_opzione, punteggio_gara_totale,
         punteggio_extra_gara_offerta, punteggio_extra_gara_opzione, punteggio_extra_gara_totale,
         punteggio_offerta, punteggio_opzione, punteggio_totale
@@ -784,9 +784,7 @@ async function caricaDatiMensili() {
   }
 
   // FTTC attivati nel mese (indipendentemente dal mese del contratto).
-  // Per la riga FISSI dell'Avanzamento Standard: i FTTC contano SOLO se stato=Attivo
-  // e SOLO nel mese di data_attivazione. Caricamento separato perche' data_contratto
-  // puo' essere di un mese diverso.
+  // FISSI Standard e Extra Gara P.IVA usano gli FTTC Attivi nel mese di attivazione.
   state.fissoFTTCAttivatiMese = [];
   const rFttcPv = await sb.from('post_vendita_controllo_fissi')
     .select('contratto_id')
@@ -798,7 +796,7 @@ async function caricaDatiMensili() {
   const fttcIds = (rFttcPv.data || []).map(r => r.contratto_id);
   if (fttcIds.length) {
     const rFttcContr = await sb.from('vendita_contratti')
-      .select('id, operatore_id, cluster_cliente, categoria_snapshot, data_contratto, stato_inserimento, reinserimento_fisso_finalizzato, punteggio_gara_totale, codice_rivenditore')
+      .select(MiroxDashboardReport.CONTRACT_FIELDS)
       .in('id', fttcIds);
     if (rFttcContr.error) throw rFttcContr.error;
     // FISSI Standard: attivazioni FTTC di entrambi i punti vendita, inclusi reinserimenti finalizzati.

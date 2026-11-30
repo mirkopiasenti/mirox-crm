@@ -25,6 +25,14 @@ di 1,5 lo porta a −0,5. A traguardo raggiunto compare OK. La nuova base
 resta in Supabase e segue le normali regole mensili, comprese le attivazioni
 W3 Protetti. Il 1° dicembre torna il mensile.
 
+## Fissi Extra Gara P.IVA —30/11
+
+Il core mensile usa il mese di firma per i non FTTC ammessi e il mese di
+attivazione per gli FTTC Attivi. La RPC proietta la famiglia FTTC nel blocco v2
+`post.fisso` già supportato dall’helper, anche prima della verifica. La
+migrazione aggiorna il lettore privato. La pagina pubblicata con il nuovo core
+applica la stessa regola della Dashboard e di Target.
+
 ## Attivazioni W3 Protetti P.IVA —27/11
 
 Il lettore dati aggiunge gli Allarmi Business di Legnago attivati nel mese,

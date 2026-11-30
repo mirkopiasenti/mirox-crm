@@ -35,7 +35,7 @@ test('la soglia personale usa gli stessi punteggi e filtri dell’Extra Gara P.I
     business('consumer','Mobile',20,{cluster_cliente:'Consumer'}),
     business('rifiutata','Energia',20),
     business('annullata','Energia',20),
-    business('fisso-pendente','Fisso',20),
+    business('fttc-pendente','Fisso',20,{tecnologia_fisso:'FTTC 100 - Professional Box'}),
     business('fisso-ko','Fisso',20),
     business('firmato-nel-mese','Allarmi',20),
     business('da-attivare','Allarmi',20)

@@ -1115,6 +1115,22 @@ Punteggio somma `punteggio_gara_totale`, obiettivi esistenti conservati.
 Altre metriche Avanzamento e Day by Day restano Legnago; alias e operatori
 attivi gestiti allo stesso modo da pagina e Target.
 
+### Fissi nell’Extra Gara P.IVA (30/11/2026)
+
+Il core condivide tra FISSI Standard e Extra Gara P.IVA il filtro dei non FTTC
+nel mese di firma e la selezione degli FTTC Attivi nel mese di
+`post_vendita_controllo_fissi.data_attivazione`. La famiglia del controllo è
+letta con fallback a `vendita_contratti.tecnologia_fisso` prima della verifica.
+Nel perimetro Extra Business di Legnago si somma
+`vendita_contratti.punteggio_extra_gara_totale`, utilizzato anche per la soglia
+personale. I reinserimenti Fisso entrano dopo la finalizzazione.
+
+`20261130081451_monitor_fisso_extra_piva.sql` aggiorna la sola funzione privata
+di lettura TV. La famiglia FTTC viene emessa nel blocco consentito `post.fisso`
+anche prima della creazione del controllo, con stato nullo. I clienti v2
+continuano a usare la stessa proiezione. La migrazione conserva ACL, sorgenti
+e dati e va applicata prima del rilascio del core aggiornato.
+
 ## Riga Avanzamento CAMBI PIANO (06/10/2026)
 
 `configura_avanzamento_cambi_piano.sql` inserisce solo una metrica Standard,

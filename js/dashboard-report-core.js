@@ -188,7 +188,7 @@ function accessoBonusGare(state, operatoreId, periodo) {
     c.stato_inserimento !== 'reinserimento' && personale(c)) : [];
   const extra = metricheGara.find(m => m.tabella === 'avanzamento_extra_piva');
   const puntiExtra = ammissibile && extra
-    ? sommaPuntiExtra(produzionePiva(state).filter(c => personale(c) && matchRegola(c, extra.regola))) : 0;
+    ? sommaPuntiExtra(produzioneExtraPiva(state).filter(c => personale(c) && matchRegola(c, extra.regola))) : 0;
   const pezzi = regola => personali.filter(c => matchRegola(c, regola)).length;
   const requisiti = [
     ['fisso', 'Fisso', 10, pezzi({ categoria: 'Fisso', cluster_in: ['Consumer', 'Business'] }), 'pz.'],
@@ -247,7 +247,7 @@ function dettaglioEnergiaMensile(state, regola) {
     return {contratto:c,esito,dataInserimento,inclusoNelNetto:statoEnergiaNettoValido(stato)};
   });
 }
-const CONTRACT_FIELDS = 'id,operatore_id,cluster_cliente,categoria_snapshot,nome_offerta_snapshot,nome_opzione_snapshot,nome_reload_snapshot,tipo_attivazione,apri_chiudi,intestatario,switch_sim,modalita_pagamento,dispositivo_associato,tipo_acquisto,fascia_prezzo,finanziaria,kolme,reload_exchange,data_contratto,stato_inserimento,reinserimento_fisso_finalizzato,codice_rivenditore,punteggio_gara_totale,punteggio_extra_gara_totale,punteggio_offerta,punteggio_opzione,punteggio_totale,punteggio_gara_offerta,punteggio_gara_opzione,punteggio_extra_gara_offerta,punteggio_extra_gara_opzione';
+const CONTRACT_FIELDS = 'id,operatore_id,cluster_cliente,categoria_snapshot,nome_offerta_snapshot,nome_opzione_snapshot,nome_reload_snapshot,tipo_attivazione,apri_chiudi,intestatario,switch_sim,modalita_pagamento,dispositivo_associato,tipo_acquisto,fascia_prezzo,finanziaria,kolme,reload_exchange,data_contratto,stato_inserimento,reinserimento_fisso_finalizzato,codice_rivenditore,tecnologia_fisso,punteggio_gara_totale,punteggio_extra_gara_totale,punteggio_offerta,punteggio_opzione,punteggio_totale,punteggio_gara_offerta,punteggio_gara_opzione,punteggio_extra_gara_offerta,punteggio_extra_gara_opzione';
 function monthlyState(contracts,metrics,objectives,profiles,post,activations,year,month) {
   const active=reportProfiles(profiles,`${year}-${String(month).padStart(2,'0')}`).filter(p=>p.attivo);
   const map=new Map(active.map(p=>[p.id,p]));
@@ -273,6 +273,22 @@ function produzionePiva(state) {
     return true;
   });
 }
+function fissiAvanzamento(state, includeCerea) {
+  const stati=state.statoPostVendita?.fisso;
+  const fttc=(state.fissoFTTCAttivatiMese||[]).filter(c=>c.categoria_snapshot==='Fisso' && inMonthlyScope(c,includeCerea));
+  const fttcIds=new Set(fttc.map(c=>c.id));
+  const nonFttc=state.contrattiMese.filter(c=> {
+    if(c.categoria_snapshot!=='Fisso' || !inMonthlyScope(c,includeCerea) || fttcIds.has(c.id)) return false;
+    // Prima della verifica può esserci solo la tecnologia salvata sul contratto.
+    const tecnologia=state.tecnologiaFisso?.get(c.id) || c.tecnologia_fisso;
+    return !/^FTTC(?: |$)/.test(tecnologia||'') &&
+      (!stati?.has(c.id) || ['Da completare','Attivo','In Attivazione'].includes(stati.get(c.id)));
+  });
+  return nonFttc.concat(fttc);
+}
+function produzioneExtraPiva(state, piva=produzionePiva(state)) {
+  return piva.filter(c=>c.categoria_snapshot!=='Fisso').concat(fissiAvanzamento(state,false));
+}
 function sommaPuntiExtra(contratti) {
   // I punti sono salvati con due decimali. I centesimi evitano errori sulla soglia.
   return contratti.reduce((sum,c)=>sum+Math.round(Number(c.punteggio_extra_gara_totale||0)*100),0)/100;
@@ -280,20 +296,19 @@ function sommaPuntiExtra(contratti) {
 function monthlyRows(state,asOf) {
   const year=state.anno,month=state.mese;
   const contrattiPiva=produzionePiva(state);
+  const contrattiExtra=produzioneExtraPiva(state,contrattiPiva);
   return state.metricheGara.filter(m=>m.tabella.startsWith('avanzamento_')).map(m=> {
     const piva=m.tabella!=='avanzamento_standard';
     const standardFissi=!piva && m.regola?.categoria==='Fisso';
-    const contratti=piva?contrattiPiva:state.contrattiMese.filter(c=>inMonthlyScope(c,standardFissi));
+    let contratti=state.contrattiMese;
+    if(m.tabella==='avanzamento_extra_piva') contratti=contrattiExtra;
+    else if(piva) contratti=contrattiPiva;
+    else if(standardFissi) contratti=fissiAvanzamento(state,true);
+    else contratti=contratti.filter(c=>inMonthlyScope(c));
     let lists=state.operatoriAttiviMese.map(op=>contratti.filter(c=>
       state.resolveOperatore(c.operatore_id)===op.id && matchRegola(c,m.regola)));
     if(!piva && m.regola?.categoria==='Energia') lists=lists.map(list=>list.filter(c=>state.statoPostVendita.energia.get(c.id)!=='Rifiutato'));
     else if(!piva && m.regola?.categoria==='Allarmi') lists=lists.map(list=>list.filter(c=>['In Attivazione','OK'].includes(state.statoPostVendita.allarmi.get(c.id))));
-    else if(standardFissi) lists=lists.map((list,index)=>[
-      // Il controllo nasce dopo la verifica: prima, il Fisso e' ancora pendente.
-      ...list.filter(c=>state.tecnologiaFisso.get(c.id)!=='FTTC' && (!state.statoPostVendita.fisso.has(c.id)
-        || ['Da completare','Attivo','In Attivazione'].includes(state.statoPostVendita.fisso.get(c.id)))),
-      ...(state.fissoFTTCAttivatiMese||[]).filter(c=>inMonthlyScope(c,true) && state.resolveOperatore(c.operatore_id)===state.operatoriAttiviMese[index].id && matchRegola(c,m.regola))
-    ]);
     const conteggi=lists.map(list=>list.reduce((sum,c)=>sum+pesoContratto(c,m.regola),0));
     const attuale=conteggi.reduce((a,b)=>a+b,0);
     const field={Assicurazioni:'punteggio_gara_totale',Fisso:'punteggio_gara_totale'}[m.regola?.categoria]||m.punteggio_campo;

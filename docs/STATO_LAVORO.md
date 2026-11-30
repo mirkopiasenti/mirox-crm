@@ -7,6 +7,11 @@ Aggiornato:2026-11-27. Promemoria di ripresa; non autorizza push, attivazioni o 
 - Nei quattro percorsi con modulo arrivano nel PDF al massimo 10 caratteri stampabili, uno per casella originale. Lettere, zeri, punti e simboli ammessi. Oltre 10 il compilatore segnala l’errore alla conferma senza troncare il valore. Il server blocca sia la nuova bozza sia la generazione da una bozza precedente oltre il limite. I PDF già archiviati restano consultabili. Nessuna migration.
 - Build e 910/910 test in copia isolata, di cui 40 Subentri. Verificati submit senza chiamata API oltre il limite, blocco lato server, PDF valido identico byte per byte e render Poppler delle caselle. Guide aggiornate. Push richiesto dal proprietario.
 
+## Fissi Extra Gara P.IVA —30/11, in locale
+
+- Non FTTC nel mese di firma anche prima della verifica, KO esclusi. FTTC solo Attivo e nel mese di attivazione, riconosciuto anche da tecnologia sul contratto. Legnago Business, punti extra del contratto e reinserimenti Fisso finalizzati. Stessa regola per soglia personale, Dashboard/PNG, Target e monitor.
+- Migrazione locale `20261130081451_monitor_fisso_extra_piva.sql` per il lettore TV v2. Build e 915/915 test in copia isolata, 107 verifiche SQL PGlite. Provati FTTC tra ottobre, novembre e dicembre, conteggio singolo, soglia personale e minimizzazione TV. Guide AGENTS/README/databaseREADME e Monitor aggiornate. Prossimo passo: applicare la migrazione e pubblicare su richiesta.
+
 ## Soglia Extra Gara P.IVA —27/11
 
 - Da novembre 2026 la soglia personale Business richiede 10 punti Extra Gara P.IVA. Stesso perimetro dell’Avanzamento P.IVA, soli punti del singolo operatore, con data di attivazione per W3 Protetti. Gli altri requisiti a pezzi e gli importi delle righe si mantengono. Riepilogo e avviso Partita IVA esprimono i punti anche nel PNG. Nessuna migrazione.

@@ -489,7 +489,7 @@ test('FISSI Standard: Cerea e pendenti anche prima della verifica, KO e reinseri
   assert.equal(fixed.pezzi,8);assert.equal(fixed.punteggio,13);
   assert.equal(fixed.andamento,'RAGGIUNTO');
   assert.equal(p.mensile.find(r=>r.nome==='Mobile').pezzi,1);
-  assert.equal(p.mensile.find(r=>r.nome==='EXTRA GARA P.IVA').punteggio,2);
+  assert.equal(p.mensile.find(r=>r.nome==='EXTRA GARA P.IVA').punteggio,4);
   assert.equal(p.vendite.totale,1);
 
   // Esegue il caricamento reale del browser: deve includere anche operatori Cerea
@@ -536,6 +536,47 @@ test('reinserimento Fisso inviato: mensile conta il nuovo, Day by Day solo origi
   assert.equal(fixed.attuale,1);assert.equal(fixed.punteggio,2.5);
   assert.equal(core.valutaGara({regola:{categoria:'Fisso'}},null,state.contrattiMese,'op').attuale,1);
 });
+test('Fissi Extra Gara P.IVA e soglia personale seguono Standard per stato e mese, col perimetro Business Legnago',async()=>{
+  const f=fixture();
+  f.vendita_contratti=[];
+  f.post_vendita_controllo_fissi=[];
+  const add=(id,punti,{data_contratto='2026-11-06T09:00:00Z',controllo,...fields}={})=>{
+    f.vendita_contratti.push(contract(id,'Fisso',{cluster_cliente:'Business',
+      data_contratto,punteggio_extra_gara_totale:punti,...fields}));
+    if(controllo) f.post_vendita_controllo_fissi.push({id:'pv-'+id,contratto_id:id,...controllo});
+  };
+  const fttc=data_attivazione=>({stato:'Attivo',tecnologia:'FTTC',data_attivazione});
+  add('firmato-ottobre',5.5,{data_contratto:'2026-10-30T09:00:00Z',controllo:fttc('2026-11-01')});
+  add('attivo-stesso-mese',1.25,{controllo:fttc('2026-11-30')});
+  add('attivo-mese-successivo',5,{controllo:fttc('2026-12-01')});
+  add('fttc-da-verificare',100,{tecnologia_fisso:'FTTC 200 - Professional Box',nome_offerta_snapshot:'FTTH - Fritz Box'});
+  add('ftth-da-verificare',2,{tecnologia_fisso:'FTTH Aree Bianche'});
+  add('tecnologia-assente',0.75);
+  add('da-completare',0.5,{controllo:{stato:'Da completare',tecnologia:'FWA IN'}});
+  add('ko',100,{controllo:{stato:'KO',tecnologia:'FWA OUT'}});
+  add('cerea',100,{codice_rivenditore:core.CEREA,controllo:fttc('2026-11-15')});
+  add('consumer',100,{cluster_cliente:'Consumer',controllo:fttc('2026-11-15')});
+  add('reinserimento-inviato',0.5,{stato_inserimento:'reinserimento',reinserimento_fisso_finalizzato:true});
+  add('reinserimento-bozza',100,{stato_inserimento:'reinserimento',reinserimento_fisso_finalizzato:false});
+  const db=fakeDb(f);
+  const {ctx}=pageContext('moduli/dashboard_pezzi.html',db);
+  const state=vm.runInContext('DPState',ctx);
+  const now=new Date('2026-12-05T12:00:00Z');
+  for(const [month,points,pieces] of [[10,0,0],[11,10.5,6],[12,5,1]]) {
+    Object.assign(state,{anno:2026,mese:month});
+    await ctx.caricaDatiMensili();
+    const date='2026-'+month+'-05';
+    const result=core.monthlyRows(state,date).find(r=>r.nome==='EXTRA GARA P.IVA');
+    assert.equal(result.punteggio,points);
+    assert.equal(result.attuale,pieces);
+    const soglia=core.accessoBonusGare(state,'op',date).soglie.find(s=>s.id==='extra_gara_piva');
+    if(month!==10) assert.deepEqual([soglia.attuale,soglia.raggiunta],[points,points>=10]);
+    const report=await reports.buildReports(db,date,now);
+    assert.equal(report.mensile.find(r=>r.nome==='EXTRA GARA P.IVA').punteggio,points);
+  }
+  const snapshot=await require('../netlify/functions/_lib/monitor-snapshot').buildSnapshot(db,new Date('2026-11-30T16:00:00Z'));
+  assert.equal(snapshot.mensile.find(r=>r.nome==='EXTRA GARA P.IVA').punti,10.5);
+});
 test('reinserimenti Fisso: stati, P.IVA/extra, bozze, alias, Cerea e regola FTTC conservata',()=> {
   const profiles=[{id:'op',nome:'MIRKO',attivo:true,in_gara:true},{id:'alias',nome:'Vecchio',attivo:true,alias_di:'op'}];
   const metrics=['avanzamento_standard','avanzamento_piva','avanzamento_extra_piva'].map((tabella,i)=>
@@ -566,7 +607,7 @@ test('errore di lettura controlli nel browser blocca il conteggio invece di incl
     const db=fakeDb(fixture());
     db.fail=q=>q.action==='read' && (failedRead==='stati' ? q.table==='post_vendita_controllo_fissi' && q.fields.includes('tecnologia')
       : failedRead==='attivazioni' ? q.table==='post_vendita_controllo_fissi' && q.fields==='contratto_id'
-      : q.table==='vendita_contratti' && !q.fields.includes('nome_offerta_snapshot'));
+      : q.table==='vendita_contratti' && q.fields===core.CONTRACT_FIELDS);
     const ctx=vm.createContext({db,MiroxDashboardReport:core});
     vm.runInContext(script.split('(function init()')[0],ctx);
     vm.runInContext('DPState.anno=2026; DPState.mese=10;',ctx);
