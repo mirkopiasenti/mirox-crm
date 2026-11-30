@@ -52,14 +52,17 @@ test('upload Luce & Gas attende solo la bolletta',async()=>{
  await context.continueFromDocuments();
  assert.equal(adds,1);
 });
-test('Invia pratica carica la bolletta senza ricevuta Energia e il permesso nel carrello misto VAR extra UE', async () => {
+test('Invia pratica rispetta gli allegati per categoria anche nei carrelli misti VAR extra UE', async () => {
  const source = html.slice(html.indexOf(' function isEnergyCartItem('), html.indexOf(" refs.cluster.addEventListener('change'"));
  const pdf = new File(['%PDF-1.7'], 'prova.pdf', { type: 'application/pdf' });
- for (const mixed of [false, true]) {
+ for (const scenario of ['senza allegati', 'energia', 'misto']) {
+  const mixed = scenario === 'misto';
+  const insurance = { temp_id: 'assicurazioni', categoria_nome: 'Assicurazioni', files: {} };
+  const alarm = { temp_id: 'allarmi', categoria_nome: 'Allarmi', files: { contratto_firmato: pdf } };
   const energy = { temp_id: 'energia', categoria_nome: 'Energia', files: { bolletta: [pdf] } };
   const mobile = { temp_id: 'mobile', categoria_nome: 'Mobile', dispositivo_associato: true, tipo_acquisto: 'VAR',
    files: { permesso_soggiorno: [pdf] } };
-  const contracts = mixed ? [energy, mobile] : [energy];
+  const contracts = mixed ? [insurance, alarm, energy, mobile] : scenario === 'energia' ? [energy] : [insurance, alarm];
   const identity = mixed ? { result: { cittadinanza: 'extra_ue' } } : null;
   const calls = [];
   const noop = () => {};
@@ -68,6 +71,7 @@ test('Invia pratica carica la bolletta senza ricevuta Energia e il permesso nel 
    runtimeState: {}, refs: { btnInviaPratica: {}, btnOpenCarrello: {} },
    window: {
     MiroxEnergia: require('../js/energia-core'),
+    MiroxVerificaCore: require('../js/verifica-contratti-core'),
     MiroxIdentitaCore: require('../js/identita-upload-core'),
     MiroxIdentitaUpload: { get: () => identity },
     setTimeout: noop
@@ -102,7 +106,7 @@ test('Invia pratica carica la bolletta senza ricevuta Energia e il permesso nel 
   await context.submit();
   assert.deepEqual(calls, mixed
    ? ['identità', 'consenso', 'create', 'documento_identita:mobile', 'copia_bolletta:energia', 'permesso_soggiorno:mobile', 'finalize', 'successo']
-   : ['consenso', 'create', 'copia_bolletta:energia', 'finalize', 'successo']);
+   : ['consenso', 'create', ...(scenario === 'energia' ? ['copia_bolletta:energia'] : []), 'finalize', 'successo']);
  }
 });
 test('allegati oltre limite fermati prima della creazione pratica, limite esatto ammesso',()=>{

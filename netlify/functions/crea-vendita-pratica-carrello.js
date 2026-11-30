@@ -1,5 +1,6 @@
 const Fixed = require('../../js/fisso-core');
 const { confirmedPoint, isEnergy } = require('../../js/energia-core');
+const { isDirectVerification, requiresIdentityDocument } = require('../../js/verifica-contratti-core');
 const EnergyUpload = require('./_lib/energia-upload');
 const Pda = require('./_lib/pda-contract');
 const Identity = require('./_lib/identita-upload');
@@ -504,6 +505,9 @@ function validateCategorySpecificRules({ contract, category, offer, index }) {
       ['Finanziamento', 'Anticipo'],
       `contratti[${index}].modalita_pagamento`
     );
+    if (!contract.modalita_pagamento) {
+      throw new Error(`Campo obbligatorio mancante: contratti[${index}].modalita_pagamento`);
+    }
   }
 
   if (categoryName === 'assicurazioni') {
@@ -723,7 +727,7 @@ exports.handler = async (event) => {
     }
     const contracts = contractsResult.data || [];
     const documents = documentsResult.data || [];
-    const identityContracts = contracts.filter(c => !isEnergy(c.categoria_snapshot));
+    const identityContracts = contracts.filter(c => requiresIdentityDocument(c.categoria_snapshot));
     if (!contracts.length) return response(409, { success: false, error: 'Nessun contratto da inviare.' });
     if (contracts.some(c => isEnergy(c.categoria_snapshot)
       && !documents.some(d => d.contratto_id === c.id && d.tipo_documento === 'copia_bolletta'))) {
@@ -755,8 +759,8 @@ exports.handler = async (event) => {
       } catch (error) { return response(409, { success: false, error: error.message }); }
     }
 
-    // Il trigger Fisso chiude in KO l'origine e abilita il nuovo conteggio
-    // nella stessa transazione: un errore lascia entrambi i record invariati.
+    // I trigger finalizzano i reinserimenti Fisso e verificano direttamente
+    // Assicurazioni e Allarmi nella stessa transazione dell'invio.
     const { data: finalizedPractice, error: finalizeError } = await supabase
       .from('vendita_pratiche')
       .update({ stato_pratica: 'inviata' })
@@ -974,6 +978,8 @@ exports.handler = async (event) => {
         contract.numero_contratto_energia = null;
         contract.pda_temp_path = null;
         energyPoints.push(contract.pod_pdr);
+      } else if (isDirectVerification(category.nome)) {
+        contract.pda_temp_path = null;
       } else {
         identityContracts.push({ ...contract, categoria_snapshot: category.nome, cluster_cliente: cluster });
       }

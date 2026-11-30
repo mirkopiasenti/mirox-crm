@@ -8,6 +8,8 @@
   const LABELS = { da_controllare: 'Da controllare', controllato: 'Controllato', da_verificare: 'Da verificare', in_attesa_csv: 'In attesa CSV' };
   const FIELD_LABELS = { codice_contratto: 'Codice contratto', costo_offerta_mensile: 'Costo mensile base', portabilita: 'Portabilità', numero_telefono: 'Numero di telefono', numero_provvisorio: 'Numero provvisorio', numero_mnp: 'Numero da portare', operatore_provenienza: 'Gestore di provenienza', tipo_attivazione: 'Tipo attivazione Fisso', imei: 'IMEI', fascia_prezzo: 'Prezzo dispositivo', tipo_acquisto: 'Tipo acquisto', numero_contratto_energia: 'Numero contratto Energia', ex_fornitore: 'Gestore uscente' };
   const norm = v => String(v == null ? '' : v).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase();
+  const isDirectVerification = category => ['ASSICURAZIONI', 'ALLARMI'].includes(norm(category));
+  const requiresIdentityDocument = category => !isDirectVerification(category) && norm(category) !== 'ENERGIA';
   const compact = v => norm(v).replace(/\s+/g, '');
   const name = v => norm(v).replace(/[^A-Z0-9 ]/g, ' ').split(/\s+/).filter(Boolean).sort().join(' ');
   function date(v) {
@@ -228,5 +230,5 @@
     return { version: VERSION, esito: errors.length ? 'da_verificare' : waiting.length ? 'in_attesa_csv' : 'controllato', errors, waiting, checks, patch,
       signature_date: signed, notify_reload: cat === 'CUSTOMER BASE' && c.smartphone_reload === true && c.smartphone_reload_modalita === 'Disattivazione cliente' };
   }
-  return { VERSION, LABELS, FIELD_LABELS, norm, compact, date, firstDue, romeDay, label, csvMatch, birthMatchesTax, identityTaxLinked, evaluate };
+  return { VERSION, LABELS, FIELD_LABELS, norm, isDirectVerification, requiresIdentityDocument, compact, date, firstDue, romeDay, label, csvMatch, birthMatchesTax, identityTaxLinked, evaluate };
 });

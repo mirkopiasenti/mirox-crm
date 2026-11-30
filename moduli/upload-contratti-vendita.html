@@ -2818,6 +2818,7 @@ Reload Forever
  const currentStep = uiState.view === 'wizard' ? uiState.step : 5;
  const items = [refs.stepItem1, refs.stepItem2, refs.stepItem3, refs.stepItem4, refs.stepItem5];
  const firmaApplica = isCurrentCategoriaPda();
+ const documentiApplicano = !window.MiroxVerificaCore.isDirectVerification(getCategoriaName());
 
  items.forEach((item, index) => {
  const stepNumber = index + 1;
@@ -2829,6 +2830,7 @@ Reload Forever
  if (stepNumber === 4) {
  item.classList.toggle('disabled', !firmaApplica);
  }
+ if (stepNumber === 5) item.classList.toggle('disabled', !documentiApplicano);
  });
  }
 
@@ -2852,10 +2854,13 @@ Reload Forever
  let step = Math.max(1, Math.min(5, Number(uiState.step) || 1));
  const turista = isTuristaCluster(refs.cluster.value);
  const firmaApplica = isCurrentCategoriaPda();
+ const verificaDiretta = window.MiroxVerificaCore.isDirectVerification(getCategoriaName());
  // Categorie senza PDA: salta step 4 (Firma).
  if (!firmaApplica && step === 4) {
  step = 5;
  }
+ // Una bozza precedente può essere stata salvata nello step Documenti.
+ if (inWizard && verificaDiretta && step === 5) step = 3;
  // Multi-contratto: se l'anagrafica e' gia' completata in questa pratica, salta lo step 2.
  if (runtimeState.anagraficaCompleted && step === 2) {
  step = 3;
@@ -2875,6 +2880,9 @@ Reload Forever
  refs.actionsCategoria.classList.toggle('hidden', !inWizard || step !== 1);
  refs.actionsAnagrafica.classList.toggle('hidden', !inWizard || step !== 2);
  refs.actionsContratto.classList.toggle('hidden', !inWizard || step !== 3);
+ refs.btnContrattoNext.textContent = verificaDiretta
+ ? (runtimeState.editingTempId ? 'Salva modifiche e vai al carrello' : 'Vai al carrello')
+ : 'Avanti';
  refs.actionsFirma.classList.toggle('hidden', !inWizard || step !== 4 || !firmaApplica);
  refs.actionsDocumenti.classList.toggle('hidden', !inWizard || step !== 5);
 
@@ -3326,13 +3334,15 @@ Reload Forever
  function getCurrentDocumentRequirements() {
  const offertaId = refs.offerta.value;
  const opzioneId = refs.opzione.value;
- const energia = window.MiroxEnergia.isEnergy(getCategoriaName());
+ const categoria = getCategoriaName();
+ const energia = window.MiroxEnergia.isEnergy(categoria);
+ const documentiContratto = !energia && !window.MiroxVerificaCore.isDirectVerification(categoria);
 
  return {
- documento_identita: !energia,
- contratto: !energia && hasOffertaDocumentRule(offertaId, DOC_TYPES.CONTRATTO),
- copia_bolletta: energia || hasOffertaDocumentRule(offertaId, DOC_TYPES.COPIA_BOLLETTA),
- copia_sim_mnp: !energia && hasOpzioneDocumentRule(opzioneId, DOC_TYPES.COPIA_SIM_MNP)
+ documento_identita: window.MiroxVerificaCore.requiresIdentityDocument(categoria),
+ contratto: documentiContratto && hasOffertaDocumentRule(offertaId, DOC_TYPES.CONTRATTO),
+ copia_bolletta: energia || (documentiContratto && hasOffertaDocumentRule(offertaId, DOC_TYPES.COPIA_BOLLETTA)),
+ copia_sim_mnp: documentiContratto && hasOpzioneDocumentRule(opzioneId, DOC_TYPES.COPIA_SIM_MNP)
  };
  }
 
@@ -4635,10 +4645,11 @@ ${window.MiroxPdaUI.summary(item, { wizard: true })}
  const cliente = getClienteFormData();
  validateClienteData(cliente);
 
- const selectedContractFirmato = getInputFile(refs.fileContrattoFirmato);
+ const verificaDiretta = window.MiroxVerificaCore.isDirectVerification(getCategoriaName());
+ const selectedContractFirmato = verificaDiretta ? null : getInputFile(refs.fileContrattoFirmato);
  const selectedContractFiles = {
- sim_mnp: getInputFiles(refs.fileCopiaSimMnp),
- bolletta: getInputFiles(refs.fileCopiaBolletta),
+ sim_mnp: verificaDiretta ? [] : getInputFiles(refs.fileCopiaSimMnp),
+ bolletta: verificaDiretta ? [] : getInputFiles(refs.fileCopiaBolletta),
  contratto_firmato: selectedContractFirmato
  };
 
@@ -4902,10 +4913,16 @@ ${window.MiroxPdaUI.summary(item, { wizard: true })}
  }
 
  function isEnergyCartItem(item) {
- return window.MiroxEnergia.isEnergy(item.categoria_nome || item.categoria_snapshot || item.snapshot?.categoria);
+ return window.MiroxEnergia.isEnergy(getCartCategory(item));
+ }
+ function getCartCategory(item) {
+ return item.categoria_nome || item.categoria_snapshot || item.snapshot?.categoria;
+ }
+ function cartItemRequiresIdentity(item) {
+ return window.MiroxVerificaCore.requiresIdentityDocument(getCartCategory(item));
  }
  function cartNeedsIdentity() {
- return state.cart.contratti.some(item => !isEnergyCartItem(item));
+ return state.cart.contratti.some(cartItemRequiresIdentity);
  }
  function duplicateEnergyPointError() {
  return Object.assign(new Error('Per questo POD/PDR è già stata caricata una pratica oggi.'), {
@@ -4928,6 +4945,7 @@ ${window.MiroxPdaUI.summary(item, { wizard: true })}
  }
 
  state.cart.contratti.forEach((item, idx) => {
+ if (window.MiroxVerificaCore.isDirectVerification(getCartCategory(item))) return;
  if (item.flags?.contratto_required && !item.pda_temp_path) {
  throw new Error(`Contratto ${idx + 1}: PDA (contratto PDF) mancante. Carica il PDA allo step 1.`);
  }
@@ -4940,7 +4958,7 @@ ${window.MiroxPdaUI.summary(item, { wizard: true })}
  if (needsIdentity && !identity?.token) throw new Error('Completa il controllo identita prima dell’invio.');
  const energyPoints = new Set();
  state.cart.contratti.forEach((item, index) => {
- if (isEnergyCartItem(item)) return;
+ if (!cartItemRequiresIdentity(item)) return;
  const scoped = window.MiroxIdentitaCore.needsPermit({ ...item, cluster_cliente: cliente.cluster }, 'extra_ue');
  if (scoped && !identity.result.cittadinanza) throw new Error('Conferma la cittadinanza per il dispositivo VAR.');
  if (window.MiroxIdentitaCore.needsPermit({ ...item, cluster_cliente: cliente.cluster }, identity.result.cittadinanza)
@@ -5003,7 +5021,7 @@ ${window.MiroxPdaUI.summary(item, { wizard: true })}
 	 codice_rivenditore: CODICE_RIVENDITORE_DEFAULT,
 	 // PDA in staging: il backend promuovera' temp/<sess>/<file> con nome progressivo
 	 // per evitare collisioni fra piu' contratti della stessa categoria.
- pda_temp_path: item.pda_temp_path || null,
+ pda_temp_path: window.MiroxVerificaCore.isDirectVerification(getCartCategory(item)) ? null : (item.pda_temp_path || null),
  // Tipo firma (per categorie PDA): 'elettronica' | 'cartacea' | null
  tipo_firma: item.tipo_firma || null,
  // Campi Assicurazioni
@@ -5105,7 +5123,7 @@ ${window.MiroxPdaUI.summary(item, { wizard: true })}
  );
 
  const contractsByTempId = new Map((createResult.contratti || []).map((item) => [item.temp_id, item]));
- const firstIdentityContract = createResult.contratti?.find(item => !window.MiroxEnergia.isEnergy(item.categoria_snapshot));
+ const firstIdentityContract = createResult.contratti?.find(cartItemRequiresIdentity);
 
  const identityFiles = needsIdentity ? praticaFiles.documento_identita : [];
  if (identityFiles.length && !firstIdentityContract) throw new Error('Manca il contratto a cui associare il documento di riconoscimento.');
@@ -5161,6 +5179,7 @@ ${window.MiroxPdaUI.summary(item, { wizard: true })}
  if (!created?.contratto_id) {
  throw new Error(`Contratto ${idx + 1}: mapping temp_id non trovato in risposta server`);
  }
+ if (window.MiroxVerificaCore.isDirectVerification(categoriaSnapshot)) continue;
 
  // NB: il PDA ORIGINALE e' gia' stato caricato in staging allo step 1.
  // Il backend `crea-vendita-pratica-carrello` ha promosso il file da temp/<sess>/ alla
@@ -5336,7 +5355,7 @@ ${window.MiroxPdaUI.summary(item, { wizard: true })}
  markTechnicalConnected('Connesso');
  showSuccessOverlay(
  'Pratica inviata con successo',
- 'La pratica è stata salvata e i documenti sono stati caricati correttamente. Torno alla Home Vendita...',
+ 'La pratica è stata salvata. Torno alla Home Vendita...',
  successSummaryRows
  );
  setOverlayActions({
@@ -6527,6 +6546,12 @@ ${window.MiroxPdaUI.summary(item, { wizard: true })}
  const revision = runtimeState.pdaRevision;
  const category = getCategoriaName();
  try {
+ if (window.MiroxVerificaCore.isDirectVerification(category)) {
+ await addContrattoToCart({
+ current: () => uiState.view === 'wizard' && uiState.step === 3 && category === getCategoriaName()
+ });
+ return;
+ }
  if (isCurrentCategoriaPda() && !await checkPendingCode()) return;
  if (revision !== runtimeState.pdaRevision || category !== getCategoriaName()) return;
  if (isCategory(getCategoriaName(), 'Mobile')) {

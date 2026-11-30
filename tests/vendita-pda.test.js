@@ -132,15 +132,21 @@ function loadHandler(file, db) {
 }
 function event(body) { return {httpMethod:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}; }
 
-test('create invia alla fase allegati Energia Consumer e Business senza identitÃ  e la verifica nei carrelli misti', async () => {
+test('create applica i requisiti dâ€™identitÃ  per categoria e registra i pagamenti dei contratti senza allegati', async () => {
   const Identity = require('../netlify/functions/_lib/identita-upload');
   const point = '00123456789012';
   const energy = { categoria_id: 'energy', offerta_id: 'gas', pod_pdr: point,
     pod_pdr_conferma: point, assicurazione_impianti: false };
   const customerBase = { categoria_id: 'cb', offerta_id: 'plan', codice_contratto: 'TEST001', tipo_firma: 'elettronica' };
+  const insurance = { categoria_id: 'insurance', offerta_id: 'policy',
+    modalita_pagamento_assicurazione: 'RID', ricorrenza_assicurazione: 'Mensile' };
+  const alarm = { categoria_id: 'alarm', offerta_id: 'protecta', modalita_pagamento: 'Anticipo',
+    pda_temp_path: `temp/${id}/residuo.pdf` };
   for (const scenario of [
     { cluster: 'Consumer', status: 200 },
     { cluster: 'Business', status: 200 },
+    { cluster: 'Consumer', directOnly: true, status: 200 },
+    { cluster: 'Business', directOnly: true, status: 200 },
     { cluster: 'Consumer', mixed: true, status: 409, error: /Ripeti il controllo identita/ },
     { cluster: 'Consumer', mixed: true, receipt: true, differentOwner: true, status: 500,
       error: /Il controllo identita non corrisponde allâ€™anagrafica attuale/ },
@@ -150,7 +156,8 @@ test('create invia alla fase allegati Energia Consumer e Business senza identitÃ
       ragione_sociale: 'Cliente prova', cluster: scenario.cluster, cellulare: '3350000000', email: 'test@example.invalid' };
     const owner = { ...customer, id, ragione_sociale: scenario.differentOwner ? 'Altra persona' : customer.ragione_sociale };
     const contractPda = { ...energy, pda_temp_path: `temp/${id}/residuo.pdf` };
-    const contracts = scenario.mixed ? [energy, customerBase] : [scenario.cluster === 'Business' ? contractPda : energy];
+    const contracts = scenario.mixed ? [energy, customerBase]
+      : scenario.directOnly ? [insurance, alarm] : [scenario.cluster === 'Business' ? contractPda : energy];
     const token = scenario.receipt
       ? Identity.sign({ version: 1, at: Date.now(), user: id, customer, result: { stato: 'coerente' } }, 'test')
       : undefined;
@@ -159,10 +166,15 @@ test('create invia alla fase allegati Energia Consumer e Business senza identitÃ
     let identityReads = 0;
     const score = { punteggio_gara: 1, punteggio_extra_gara: 0 };
     const rows = {
-      vendita_categorie: [{ id: 'energy', nome: 'Energia' }, { id: 'cb', nome: 'Customer Base' }],
+      vendita_categorie: [
+        { id: 'energy', nome: 'Energia' }, { id: 'cb', nome: 'Customer Base' },
+        { id: 'insurance', nome: 'Assicurazioni' }, { id: 'alarm', nome: 'Allarmi' }
+      ],
       vendita_offerte: [
         { ...score, id: 'gas', categoria_id: 'energy', nome_offerta: 'Gas prova', cluster_cliente: customer.cluster },
-        { ...score, id: 'plan', categoria_id: 'cb', nome_offerta: 'Cambio piano prova', cluster_cliente: customer.cluster }
+        { ...score, id: 'plan', categoria_id: 'cb', nome_offerta: 'Cambio piano prova', cluster_cliente: customer.cluster },
+        { ...score, id: 'policy', categoria_id: 'insurance', nome_offerta: 'Polizza prova', cluster_cliente: customer.cluster },
+        { ...score, id: 'protecta', categoria_id: 'alarm', nome_offerta: 'Allarme prova', cluster_cliente: customer.cluster }
       ],
       anagrafica: [{ ...customer, id }],
       vendita_contratti: [],
@@ -219,8 +231,15 @@ test('create invia alla fase allegati Energia Consumer e Business senza identitÃ
       assert.equal(storedPractice.stato_pratica, 'bozza');
       assert.equal(storedPractice.identita_verifica_upload?.result?.stato ?? null, scenario.receipt ? 'coerente' : null);
       assert.equal(storedContracts.length, contracts.length);
-      assert.equal(storedContracts[0].pod_pdr, point);
-      assert.equal(storedContracts[0].assicurazione_impianti, false);
+      if (scenario.directOnly) {
+        assert.equal(storedContracts[0].modalita_pagamento_assicurazione, 'RID');
+        assert.equal(storedContracts[0].ricorrenza_assicurazione, 'Mensile');
+        assert.equal(storedContracts[1].modalita_pagamento, 'Anticipo');
+        assert.ok(storedContracts.every(c => c.stato_controllo === 'da_controllare'));
+      } else {
+        assert.equal(storedContracts[0].pod_pdr, point);
+        assert.equal(storedContracts[0].assicurazione_impianti, false);
+      }
     }
   }
 });
@@ -381,6 +400,7 @@ test('Turista mostra i nuovi dati PDA senza esporre scelte catalogo o saltare la
   const refs=new Proxy({cluster:{value:'Turista'}},{get:(o,k)=>o[k] ||= element(k)});
   const uiState={view:'wizard',step:3};
   vm.runInNewContext(source.slice(start,end)+'\nrenderWizardLayout();',{refs,uiState,
+    window:{MiroxVerificaCore:require('../js/verifica-contratti-core')},getCategoriaName:()=>'Mobile',
     runtimeState:{anagraficaCompleted:true},isTuristaCluster:()=>true,isCurrentCategoriaPda:()=>true,
     renderDynamicSections(){},applyClusterFieldVisibility(){},renderStepIndicator(){},updateUploadVisibility(){}});
   assert.equal(uiState.step,3);assert.equal(hidden.sectionContratto,false);assert.equal(hidden.actionsContratto,false);assert.equal(hidden.catalogo,true);
@@ -546,7 +566,7 @@ test('payload server conserva i valori PDA nascosti senza inviare metadati UI',(
   const item={...Pda.validate({...mobile,portabilita:true,numero_telefono:'3491234567',numero_mnp:'3491234567',numero_provvisorio:'3931234567',operatore_provenienza:'Vodafone'},'Mobile'),
     codice_cliente:'P0001234567',pda_lettura:'ai',pda_dispositivo_auto:false,pda_dispositivo_manuale:true,pda_tipo_attivazione_auto:'Portabilita',pda_tipo_attivazione_manuale:true,categoria_nome:'Mobile',categoria_id:'cat',offerta_id:'offer',flags:{},files:{},codice_rivenditore:'9000822241'};
   const state={cart:{contratti:[item]}},cliente={cf_piva:'RSSMRA80A01H501U'};
-  const ctx={window:{MiroxEnergia:require('../js/energia-core'), MiroxFisso:require('../js/fisso-core'),MiroxFissoUI:{form:()=>'',bind(){},read:()=>({})},MiroxPda:Pda,MiroxIdentitaCore:require('../js/identita-upload-core'),MiroxIdentitaUpload:{get:()=>({token:'fixture',result:{cittadinanza:'ue'}})}},state,getClienteFormData:()=>cliente,validateClienteData(){},
+  const ctx={window:{MiroxEnergia:require('../js/energia-core'), MiroxVerificaCore:require('../js/verifica-contratti-core'), MiroxFisso:require('../js/fisso-core'),MiroxFissoUI:{form:()=>'',bind(){},read:()=>({})},MiroxPda:Pda,MiroxIdentitaCore:require('../js/identita-upload-core'),MiroxIdentitaUpload:{get:()=>({token:'fixture',result:{cittadinanza:'ue'}})}},state,getClienteFormData:()=>cliente,validateClienteData(){},
     praticaFiles:{documento_identita:[{}]},runtimeState:{},refs:{originePratica:{value:'spontaneo'},operatoreId:{value:'operator'}},
     CODICI_RIVENDITORE:['9001415852'],CODICE_RIVENDITORE_DEFAULT:'9001415852'};
   vm.runInNewContext(source.slice(a,b)+';this.payload=buildInvioPayload;',ctx);

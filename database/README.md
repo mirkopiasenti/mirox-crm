@@ -529,7 +529,7 @@ Migrazione applicata in produzione come `20261130083944` prima del rilascio appl
 
 ### Upload Energia con bolletta e unicità giornaliera19/11
 
-`20261119173949_energia_upload_bolletta_duplicati.sql` aggiunge il marker `energia_chiave_giornaliera_protetta` ai contratti e un indice univoco parziale sulla coppia giorno di `created_at` in Europe/Rome e POD/PDR normalizzato. Il trigger privato protegge i nuovi inserimenti Energia con punto valido e i cambi di chiave per i contratti inseriti oggi. Consulta anche le righe precedenti alla migrazione tramite l’indice del punto normalizzato esistente. Le chiavi già presenti conservano righe e valori. La RPC `vendita_energia_punto_caricato_oggi` è INVOKER, service-only e restituisce un booleano. Il trigger DEFINER ha search path vuoto e controlla il punto anche sulle scritture sottoposte a RLS. La finalizzazione della bozza esige la bolletta per ciascun contratto Energia e il documento d’identità per le altre categorie.
+`20261119173949_energia_upload_bolletta_duplicati.sql` aggiunge il marker `energia_chiave_giornaliera_protetta` ai contratti e un indice univoco parziale sulla coppia giorno di `created_at` in Europe/Rome e POD/PDR normalizzato. Il trigger privato protegge i nuovi inserimenti Energia con punto valido e i cambi di chiave per i contratti inseriti oggi. Consulta anche le righe precedenti alla migrazione tramite l’indice del punto normalizzato esistente. Le chiavi già presenti conservano righe e valori. La RPC `vendita_energia_punto_caricato_oggi` è INVOKER, service-only e restituisce un booleano. Il trigger DEFINER ha search path vuoto e controlla il punto anche sulle scritture sottoposte a RLS. La finalizzazione della bozza esige la bolletta per ciascun contratto Energia.
 
 La correzione applicativa del 21/11 crea le bozze composte solo da contratti Energia con `vendita_pratiche.identita_verifica_upload = NULL`. La rilettura dell’anagrafica per confrontare la ricevuta resta riservata ai carrelli con almeno un contratto soggetto al controllo. La colonna esistente ammette già `NULL`.
 
@@ -574,9 +574,15 @@ NODE_PATH=/private/tmp/mirox-verifica-note-qa/node_modules node scripts/check-ve
 NODE_PATH=/private/tmp/mirox-verifica-note-qa/node_modules node scripts/check-verifica-note-dom.cjs
 ```
 
-Le sei schede In Attesa suddividono la lista nel frontend tramite `categoria_snapshot` e, se necessario, `categoria_id` risolto nel catalogo. Il filtro Esito usa lo stato manuale già letto insieme ai contratti. Una riga senza stato manuale corrisponde all'opzione In attesa.
+Le quattro schede In Attesa suddividono la lista nel frontend tramite `categoria_snapshot` e, se necessario, `categoria_id` risolto nel catalogo. Il filtro Esito usa lo stato manuale già letto insieme ai contratti. Una riga senza stato manuale corrisponde all'opzione In attesa.
 
 `20261110102143_vendita_stati_verifica_manuale.sql` aggiunge una riga opzionale per contratto, con stato operativo, ultimo autore e timestamp. RLS consente la sola lettura di ID e stato per contratti pendenti visibili agli utenti con accesso a Verifica Contratti. La RPC INVOKER `vendita_imposta_stato_verifica_manuale` è riservata a `service_role` e verifica lo stato operativo atteso e la versione del contratto. L’aggiornamento riguarda soltanto la tabella separata. Un trigger elimina la riga alla conclusione del controllo e la FK elimina la riga insieme al contratto. Le righe storiche e i nuovi contratti partono senza riga. Migrazione applicata e riletta in produzione il 10/11/2026, versione `20261110102749`. RLS, grant, trigger e assenza di righe iniziali verificati.
+
+## Verifica diretta Assicurazioni e Allarmi (30/11/2026)
+
+Applicare `20261130222718_verifica_diretta_assicurazioni_allarmi.sql` prima del deploy. Il trigger `trg_verifica_al_invio`, con funzione INVOKER riservata a `service_role`, completa i contratti delle due categorie nel passaggio `bozza` → `inviata`. L’aggiornamento precede l’accodamento documentale e popola i due controlli post-vendita tramite i trigger esistenti. Un errore annulla invio e aggiornamenti nella stessa transazione.
+
+La migrazione completa anche le righe di queste categorie già inviate e ancora in stato `da_controllare`, risolvendo la categoria tramite l’ID di catalogo. Conserva allegati, esiti di post-vendita già registrati, date di attivazione, pagamenti, punteggi e verifiche documentali storiche. Gli stati manuali transitori seguono la pulizia ordinaria al passaggio a `controllato`. Il dettaglio dei Verificati legge i campi pagamento già presenti in `vendita_contratti`. La migrazione aggiunge soltanto la funzione e il trigger, con i privilegi della funzione.
 
 ## Verifica automatica contratti (27/10/2026, migration applicata)
 

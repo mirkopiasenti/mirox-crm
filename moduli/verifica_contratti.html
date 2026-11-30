@@ -273,8 +273,6 @@ body > .container { max-width: 1540px !important; width: 100%; }
 <button type="button" class="nav-tab" data-tab="fisso" aria-pressed="false" onclick="switchTabVC('fisso', this)">In Attesa - Fisso <span id="cntInAttesa-fisso" class="tab-counter">0</span></button>
 <button type="button" class="nav-tab" data-tab="cb" aria-pressed="false" onclick="switchTabVC('cb', this)">In Attesa - CB <span id="cntInAttesa-cb" class="tab-counter">0</span></button>
 <button type="button" class="nav-tab" data-tab="energia" aria-pressed="false" onclick="switchTabVC('energia', this)">In Attesa - Energia <span id="cntInAttesa-energia" class="tab-counter">0</span></button>
-<button type="button" class="nav-tab" data-tab="assicurazioni" aria-pressed="false" onclick="switchTabVC('assicurazioni', this)">In Attesa - Assicurazioni <span id="cntInAttesa-assicurazioni" class="tab-counter">0</span></button>
-<button type="button" class="nav-tab" data-tab="allarme" aria-pressed="false" onclick="switchTabVC('allarme', this)">In Attesa - Allarme <span id="cntInAttesa-allarme" class="tab-counter">0</span></button>
 <button type="button" class="nav-tab" data-tab="verificati" aria-pressed="false" onclick="switchTabVC('verificati', this)">Verificati <span id="cntVerificati" class="tab-counter">0</span></button>
 </div>
 
@@ -369,9 +367,7 @@ const CATEGORIE_IN_ATTESA = new Map([
   ['mobile', 'mobile'],
   ['fisso', 'fisso'],
   ['customer base', 'cb'],
-  ['energia', 'energia'],
-  ['assicurazioni', 'assicurazioni'],
-  ['allarmi', 'allarme']
+  ['energia', 'energia']
 ]);
 // Stato runtime: dati caricati per tab + cache categorie
 const VCState = {
@@ -554,6 +550,7 @@ async function caricaContratti(statoControllo, { silent = false } = {}) {
         cluster_cliente, categoria_id, offerta_id, opzione_id, reload_id,
         categoria_snapshot, nome_offerta_snapshot, nome_opzione_snapshot, nome_reload_snapshot,
         tipo_attivazione, apri_chiudi, intestatario, switch_sim, modalita_pagamento,
+        modalita_pagamento_assicurazione, ricorrenza_assicurazione,
         dispositivo_associato, imei, fascia_prezzo, tipo_acquisto, finanziaria, kolme,
         smartphone_reload, smartphone_reload_modalita,
         pod_pdr, numero_contratto_energia, ex_fornitore, assicurazione_impianti, prezzo_fisso, convergenza, reload_exchange, reload_forever, reload_forever_gestione,
@@ -886,7 +883,11 @@ function apriPopupDettaglio(c, opts) {
   const pdaHtml = window.MiroxPda.isPda(c.categoria_snapshot)
     ? '<div class="det-section"><h4>Dati PDA</h4>' + window.MiroxPdaUI.summary(c, {category:c.categoria_snapshot, cluster:getContrattoCluster(c)})
       + '<button type="button" class="mx-btn mx-btn-secondary" data-edit-pda>Modifica dati PDA</button></div>' : '';
-  const energy = String(c.categoria_snapshot || categorie.find(category => category.id === c.categoria_id)?.nome || '').trim().toLowerCase() === 'energia';
+  const categoria = (c.categoria_snapshot?.trim() || categorie.find(category => category.id === c.categoria_id)?.nome || '').toLowerCase();
+  const energy = categoria === 'energia';
+  const isAssicurazioni = categoria === 'assicurazioni';
+  const verificaDiretta = isAssicurazioni || categoria === 'allarmi';
+  const pagamento = isAssicurazioni ? c.modalita_pagamento_assicurazione : c.modalita_pagamento;
   const energyProof = c.riscontro_energia?.stato === 'in_attesa_verifica';
   const energyReady = energy && energyProof && statoVisibileContratto(c) === 'in_attesa_verifica';
   const statoHtml = isReadOnly ? '' : `
@@ -972,13 +973,16 @@ function apriPopupDettaglio(c, opts) {
             <option value="No" ${c.switch_sim === 'No' ? 'selected' : ''}>No</option>
           </select>
         </div>
-        <div class="det-field" id="vc_field_modalita_pagamento"><label>Modalità Pagamento</label>
+        ${isReadOnly && verificaDiretta ? `
+          <div class="det-field"><label>Modalità pagamento</label><div class="field-readonly-value">${escapeHtml(pagamento || '—')}</div></div>
+          ${isAssicurazioni ? `<div class="det-field"><label>Ricorrenza pagamento</label><div class="field-readonly-value">${escapeHtml(c.ricorrenza_assicurazione || '—')}</div></div>` : ''}
+        ` : `<div class="det-field" id="vc_field_modalita_pagamento"><label>Modalità Pagamento</label>
           <select id="vc_modalita_pagamento" ${disabled}>
             <option value="">—</option>
             <option value="Finanziamento" ${c.modalita_pagamento === 'Finanziamento' ? 'selected' : ''}>Finanziamento</option>
             <option value="Anticipo" ${c.modalita_pagamento === 'Anticipo' ? 'selected' : ''}>Anticipo</option>
           </select>
-        </div>
+        </div>`}
       </div>
     </div>
 
@@ -1157,7 +1161,7 @@ function apriPopupDettaglio(c, opts) {
          <div class="right">
            <button type="button" class="mx-btn mx-btn-secondary" data-mx-close-popup>Chiudi</button>
            ${energy ? `<button type="button" class="mx-btn mx-btn-secondary" onclick="salvaModifiche('${escapeHtml(c.id)}', true)">Salva dati Energia</button>` : ''}
-           <button type="button" class="mx-btn mx-btn-primary" onclick="rimettiInVerifica('${escapeHtml(c.id)}')">Rimetti in verifica</button>
+           ${verificaDiretta ? '' : `<button type="button" class="mx-btn mx-btn-primary" onclick="rimettiInVerifica('${escapeHtml(c.id)}')">Rimetti in verifica</button>`}
          </div>
        </div>`
     : `<div class="foot-actions">

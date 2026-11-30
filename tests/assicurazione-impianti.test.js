@@ -53,7 +53,9 @@ test('popup: Sì=true, No=false, chiusura senza risposta=null', async () => {
 function nextFixture(category = 'Energia') {
   const refs = { btnContrattoNext: { disabled: false, addEventListener(type, fn) { this.click = fn; } }, numeroContrattoEnergia: { dataset: {} }, podPdr: { value: pdr } };
   let resolve, asks = 0, saves = 0;
-  const steps = [], ctx = { refs, window: { MiroxEnergia: Energia }, runtimeState: { pdaRevision: 1, assicurazioneImpianti: null },
+  const steps = [], ctx = { refs, window: { MiroxEnergia: Energia, MiroxVerificaCore: require('../js/verifica-contratti-core') },
+    runtimeState: { pdaRevision: 1, assicurazioneImpianti: null }, uiState: { view: 'wizard', step: 3 },
+    async addContrattoToCart({ current }) { assert.ok(current()); steps.push('carrello'); },
     getCategoriaName: () => category, isCategory, isCurrentCategoriaPda: () => false,
     collectContractDraft: () => ({ pod_pdr: pdr }), chiediConfermaPuntoEnergia: () => pdr,
     checkEnergyPoint: async () => {},
@@ -80,8 +82,10 @@ test('risposta tardiva non modifica un nuovo contratto e le altre categorie non 
   await new Promise(setImmediate);
   f.ctx.runtimeState.pdaRevision++; f.answer(true); await pending;
   assert.equal(f.ctx.runtimeState.assicurazioneImpianti, null); assert.deepEqual(f.steps, []);
-  const other = nextFixture('Allarmi'); await other.refs.btnContrattoNext.click();
-  assert.equal(other.asks(), 0); assert.deepEqual(other.steps, [4]);
+  for (const category of ['Assicurazioni', 'Allarmi']) {
+    const other = nextFixture(category); await other.refs.btnContrattoNext.click();
+    assert.equal(other.asks(), 0); assert.deepEqual(other.steps, ['carrello']);
+  }
 });
 
 test('Avanti non apre gli allegati se il riscontro del POD/PDR viene annullato', async () => {
@@ -134,7 +138,7 @@ test('popup POD/PDR mostra il valore, respinge una differenza e accetta una nuov
 });
 
 function payload(items, cluster, identityFiles = [{}]) {
-  const ctx = { window: { MiroxEnergia: Energia, MiroxFisso:require('../js/fisso-core'),MiroxFissoUI:{form:()=>'',bind(){},read:()=>({})},MiroxPda: Pda, MiroxIdentitaCore: require('../js/identita-upload-core'),
+  const ctx = { window: { MiroxEnergia: Energia, MiroxVerificaCore: require('../js/verifica-contratti-core'), MiroxFisso:require('../js/fisso-core'),MiroxFissoUI:{form:()=>'',bind(){},read:()=>({})},MiroxPda: Pda, MiroxIdentitaCore: require('../js/identita-upload-core'),
     MiroxIdentitaUpload: { get: () => ({ token: 'fixture', result: {} }) } },
     state: { cart: { contratti: items } }, getClienteFormData: () => ({ cluster }), validateClienteData() {},
     praticaFiles: { documento_identita: identityFiles }, runtimeState: {},
@@ -163,7 +167,8 @@ test('carrello Energia invia soltanto la bolletta e richiede un punto distinto p
   assert.equal(payload([item(false)], 'Consumer', []).pratica.identita_token, null);
   assert.throws(() => payload([{ ...item(false), files: {} }], 'Business', []), /bolletta mancante/);
   assert.throws(() => payload([item(true), item(false)], 'Consumer', []), /già stata caricata/);
-  assert.throws(() => payload([item(false), { ...item(undefined), categoria_nome: 'Assicurazioni' }], 'Consumer', []), /Documento di riconoscimento mancante/);
+  assert.equal(payload([item(false), { ...item(undefined), categoria_nome: 'Assicurazioni' }], 'Consumer', []).pratica.identita_token, null);
+  assert.throws(() => payload([item(false), { ...item(undefined), categoria_nome: 'Mobile' }], 'Consumer', []), /Documento di riconoscimento mancante/);
 });
 
 test('bozza, riapertura carrello e nuovo contratto conservano No senza ereditarlo', () => {

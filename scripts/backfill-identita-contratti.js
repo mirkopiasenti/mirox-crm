@@ -5,11 +5,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { createClient } = require('@supabase/supabase-js');
+const { requiresIdentityDocument } = require('../js/verifica-contratti-core');
 const CUTOFF = '2026-06-30T22:00:00.000Z';
 const BUCKET = 'contratti-vendita';
 
 function planBackfill(contracts, documents, { allowSameClient = false } = {}) {
-  const missing = contracts.filter(c => !documents.some(d =>
+  const missing = contracts.filter(c => requiresIdentityDocument(c.categoria_snapshot) && !documents.some(d =>
     d.contratto_id === c.id && d.tipo_documento === 'documento_identita'));
   const recoverable = [], unresolved = [];
   for (const contract of missing) {
@@ -118,7 +119,7 @@ async function main() {
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   const write = (name, value) => fs.writeFileSync(path.join(dir, name), JSON.stringify(value, null, 2), { mode: 0o600 });
   const contractRows = await allRows(() => db.from('vendita_contratti')
-    .select('id, pratica_id, anagrafica_id, data_contratto, pratica:vendita_pratiche(storage_base_path)')
+    .select('id, pratica_id, anagrafica_id, data_contratto, categoria_snapshot, pratica:vendita_pratiche(storage_base_path)')
     .gte('data_contratto', CUTOFF).order('id'));
   const contracts = contractRows.map(c => ({ ...c, storage_base_path: c.pratica?.storage_base_path }));
   const documents = await allRows(() => db.from('vendita_documenti').select('*')

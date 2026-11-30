@@ -35,6 +35,7 @@ function loadCommonJs(relativePath, stubs = {}) {
       if (id === './_lib/contract-notes') return require('../netlify/functions/_lib/contract-notes');
       if (id === '../../js/fisso-core') return require('../js/fisso-core');
       if (id === '../../js/energia-core') return require('../js/energia-core');
+      if (id === '../../js/verifica-contratti-core') return require('../js/verifica-contratti-core');
       if (id === './_lib/energia-upload') return require('../netlify/functions/_lib/energia-upload');
       if (id === '../../js/customer-base-device') return require('../js/customer-base-device');
       if (id === '../../js/mirox-permissions-core') return require('../js/mirox-permissions-core');

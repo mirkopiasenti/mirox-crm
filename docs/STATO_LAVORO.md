@@ -2,6 +2,13 @@
 
 Aggiornato:2026-11-30. Promemoria di ripresa; non autorizza push, attivazioni o ripresa di attività sospese. Dettagli tecnici in AGENTS/README/databaseREADME e nelle guide citate.
 
+## Assicurazioni e Allarmi senza allegati —30/11, pronto in locale
+
+- Upload Contratti passa dai dati al carrello, senza PDA, identità o altri allegati per le due categorie. Nei carrelli misti il controllo e le copie d’identità riguardano le sole righe soggette. Il consenso privacy segue il flusso ordinario.
+- La migrazione `20261130222718_verifica_diretta_assicurazioni_allarmi.sql` porta le due categorie nei Verificati all’invio e recupera i pendenti già inviati. Apre Controllo Assicurazioni con esito vuoto e Controllo Allarmi in In Attesa. Il dettaglio mostra il pagamento salvato e la ricorrenza per Assicurazioni. Gli allegati storici restano consultabili.
+- Build e 923/923 test verdi in copia isolata. Verificati creazione/finalizzazione, carrelli misti, navigazione e dettaglio Verificati. PGlite 0.5.13 ha verificato trigger post-vendita, stato storico, permessi, ordine della coda, retry e rollback dell’invio su errore. README, AGENTS e databaseREADME allineati.
+- Prossimo passo al rilascio autorizzato: applicare la migrazione prima del deploy, poi rileggere il passaggio a Verificati e le righe post-vendita. Produzione ancora alla versione precedente.
+
 ## Webhook Grokbot da import Energia —30/11
 
 - Il CSV da Verifica Contratti → Energia accoda atomicamente solo su successo e switch attivo. Ultimo import per account dopo 5 minuti, POST in background, timeout 10 secondi e ritentativi dopo 30 secondi e 2 minuti. Il cron esistente recupera la coda indipendentemente dal vecchio verificatore.

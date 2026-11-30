@@ -62,6 +62,7 @@ for (const status of ['da_controllare', 'controllato']) {
     const node = status === 'controllato' ? 'listaVerificati' : 'listaDaVerificare';
     assert.equal(f.state[key].length, 1); assert.ok(f.nodes[node].innerHTML.includes('Cliente esempio'));
     assert.ok(f.nodes[node].innerHTML.includes(status === 'controllato' ? '>Controllato</span>' : '>In attesa</span>'));
+    assert.match(f.calls[0].selection, /modalita_pagamento,\s*modalita_pagamento_assicurazione, ricorrenza_assicurazione/);
     assert.equal(f.calls[0].selection.includes('revisione:vendita_stati_verifica_manuale(stato,motivo,versione)'), status === 'da_controllare');
     assert.match(f.nodes[node].innerHTML, /<th>Stato<\/th>/);
     if (status === 'da_controllare') assert.match(f.nodes[node].innerHTML, /class="stato-pill da_controllare">In attesa<\/span>/);
@@ -110,18 +111,20 @@ test('il filtro Esito seleziona le etichette in attesa e si combina con gli altr
   select('');
   assert.equal(visibleIds().length, 3);
 });
-test('le sei schede hanno contratti e contatori distinti e il deep-link seleziona la categoria', async () => {
+test('le quattro schede In Attesa e Verificati hanno liste distinte e il deep-link segue lo stato', async () => {
   const f = fixture();
   const categories = [
     ['mobile', 'Mobile', ' Mobile '], ['fisso', 'Fisso', 'Fisso'],
-    ['cb', 'CB', 'Customer Base'], ['energia', 'Energia', null],
-    ['assicurazioni', 'Assicurazioni', 'Assicurazioni'], ['allarme', 'Allarme', 'Allarmi']
+    ['cb', 'CB', 'Customer Base'], ['energia', 'Energia', null]
   ];
+  assert.doesNotMatch(page, /data-tab="(?:assicurazioni|allarme)"/);
   f.state.categorie = [{ id: 'catalogo-energia', nome: 'Energia' }];
   f.state.daVerificare = categories.map(([id, , categoria_snapshot]) => ({
     id, categoria_snapshot, categoria_id: id === 'energia' ? 'catalogo-energia' : null, stato_controllo: 'da_controllare'
   }));
-  f.state.verificati = [{ id: 'chiuso', categoria_snapshot: 'Mobile', stato_controllo: 'controllato' }];
+  f.state.verificati = ['Assicurazioni', 'Allarmi'].map(categoria_snapshot => ({
+    id: categoria_snapshot, categoria_snapshot, stato_controllo: 'controllato'
+  }));
   f.state.caricamenti.daVerificare = f.state.caricamenti.verificati = 'loaded';
   f.nodes['tab-da-verificare'] = new Element();
   f.nodes['tab-verificati'] = new Element();
@@ -146,12 +149,42 @@ test('le sei schede hanno contratti e contatori distinti e il deep-link selezion
   };
   await f.context.apriPraticaRichiesta();
   assert.equal(f.nodes.vcCsvEnergia.hidden, false);
-  f.context.switchTabVC('verificati', buttons.verificati);
+  f.context.getContrattoIdRichiesto = () => 'Allarmi';
+  f.context.apriDettaglioContratto = async (id, stateKey) => {
+    assert.equal(id, 'Allarmi');
+    assert.equal(stateKey, 'verificati');
+    assert.equal(buttons.verificati.getAttribute('aria-pressed'), 'true');
+  };
+  await f.context.apriPraticaRichiesta();
   f.context.renderListaContratti('verificati');
   assert.equal(buttons.energia.getAttribute('aria-pressed'), 'false');
   assert.equal(f.nodes['tab-da-verificare'].classList.contains('active'), false);
   assert.equal(f.nodes['tab-verificati'].classList.contains('active'), true);
-  assert.match(f.nodes.listaVerificati.innerHTML, /apriDettaglioContratto\('chiuso', 'verificati'\)/);
+  assert.match(f.nodes.listaVerificati.innerHTML, /apriDettaglioContratto\('Assicurazioni', 'verificati'\)/);
+  assert.match(f.nodes.listaVerificati.innerHTML, /apriDettaglioContratto\('Allarmi', 'verificati'\)/);
+});
+
+test('il dettaglio dei Verificati mostra il pagamento salvato e la ricorrenza delle sole Assicurazioni', () => {
+  const source = page.slice(page.indexOf('function apriPopupDettaglio('), page.indexOf('  const titolo = `Contratto'));
+  const context = vm.createContext({
+    window: { MiroxPda: require('../js/vendita-pda-core'), MiroxFisso: require('../js/fisso-core'),
+      MiroxSegnalazioneMobileCore: { isSupported: () => false } },
+    getContrattoCluster: () => '', renderCodiciCliente: () => '', toLocalDatetimeInput: () => '',
+    fmtDateTime: () => '', bottoneEliminaContrattoHtml: () => '', escapeHtml: value => String(value ?? '')
+  });
+  vm.runInContext(source + 'return { bodyHtml, footerHtml }; }', context);
+  const options = { categorie: [{ id: 'alarm', nome: 'Allarmi' }], offerte: [], opzioni: [], reload: [], profili: [], isReadOnly: true };
+  const insurance = context.apriPopupDettaglio({ categoria_snapshot: 'Assicurazioni', modalita_pagamento_assicurazione: 'Carta di Debito',
+    ricorrenza_assicurazione: 'Annuale' }, options);
+  assert.match(insurance.bodyHtml, /Modalità pagamento<\/label><div class="field-readonly-value">Carta di Debito/);
+  assert.match(insurance.bodyHtml, /Ricorrenza pagamento<\/label><div class="field-readonly-value">Annuale/);
+  assert.doesNotMatch(insurance.footerHtml, /Rimetti in verifica/);
+  for (const modalita_pagamento of ['Finanziamento', 'Anticipo', null]) {
+    const alarm = context.apriPopupDettaglio({ categoria_id: 'alarm', modalita_pagamento }, options);
+    assert.ok(alarm.bodyHtml.includes(`Modalità pagamento</label><div class="field-readonly-value">${modalita_pagamento ?? '—'}</div>`));
+    assert.doesNotMatch(alarm.bodyHtml, /Ricorrenza pagamento/);
+    assert.doesNotMatch(alarm.footerHtml, /Rimetti in verifica/);
+  }
 });
 test('Energia proietta gli stati CSV e li filtra anche sulle pratiche preesistenti', () => {
   const f = fixture();

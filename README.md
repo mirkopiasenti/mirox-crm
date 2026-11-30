@@ -161,11 +161,11 @@ Le schede Da gestire e Riepilogo mostrano la colonna Gestione pratica dopo Clien
 
 ## Stati manuali in Verifica Contratti
 
-Aggiornamento dell’11/11. In cima al dettaglio, **Cambia stato** apre un secondo popup con selettore e **Salva**. Per **Da verificare** occorre una motivazione fino a 2000 caratteri. La relativa icona accanto all’esito apre la nota in sola lettura. **Da confermare** si salva direttamente. L’elenco usa uno spazio più ampio in tutte le sei schede.
+Aggiornamento dell’11/11. In cima al dettaglio, **Cambia stato** apre un secondo popup con selettore e **Salva**. Per **Da verificare** occorre una motivazione fino a 2000 caratteri. La relativa icona accanto all’esito apre la nota in sola lettura. **Da confermare** si salva direttamente.
 
-I contratti **In Attesa** sono divisi in sei schede, **Mobile**, **Fisso**, **CB**, **Energia**, **Assicurazioni** e **Allarme**. Ogni contatore indica il totale della categoria. Il filtro **Esito** si combina con ricerca e giorno. Un link diretto a un contratto apre il dettaglio nella scheda corretta. I contratti conclusi si consultano in **Verificati**.
+I contratti **In Attesa** sono divisi tra **Mobile**, **Fisso**, **CB** ed **Energia**. Ogni contatore indica il totale della categoria. Il filtro **Esito** si combina con ricerca e giorno. Un link diretto a un contratto apre il dettaglio nella scheda corretta. I contratti conclusi si consultano in **Verificati**.
 
-Nelle liste dei contratti in attesa il colore è applicato soltanto alle etichette di stato. Mobile, Fisso, CB, Assicurazioni e Allarme usano **In attesa** in blu, **Da verificare** in rosso e **Da confermare** in verde. Dal dettaglio, **Cambia stato** mantiene il contratto nella scheda della sua categoria. **Conferma verifica** conclude il controllo e, se il contratto viene riaperto, la riga riparte dal blu. Vedi la [guida database](database/README.md#stati-manuali-in-verifica-contratti) per la persistenza.
+Nelle liste dei contratti in attesa il colore è applicato soltanto alle etichette di stato. Mobile, Fisso e CB usano **In attesa** in blu, **Da verificare** in rosso e **Da confermare** in verde. Dal dettaglio, **Cambia stato** mantiene il contratto nella scheda della sua categoria. **Conferma verifica** conclude il controllo e, se il contratto viene riaperto, la riga riparte dal blu. Vedi la [guida database](database/README.md#stati-manuali-in-verifica-contratti) per la persistenza.
 
 ## Verifica Energia con il CSV WindTre
 
@@ -198,6 +198,12 @@ Il timeout HTTP è di 10 secondi. Dopo un errore si riprova dopo 30 secondi e, a
 Per l’attivazione, applicare prima la migrazione della coda. Sul sito Netlify **mirox-crm** impostare le tre variabili `GROKBOT_ENERGIA_WEBHOOK_*` con ambito **Functions** e contesto **Production**. Usare l’URL HTTPS fornito dal bot, la sua chiave segreta e `GROKBOT_ENERGIA_WEBHOOK_ENABLED=true`, quindi avviare un deploy. La configurazione è disattivata per impostazione predefinita.
 
 Da **Admin → Configurazioni → Catalogo Vendita → Webhook Energia**, cliccare **Invia webhook di prova**. La prova invia un singolo POST con `event: "test"`, l’account Admin e i due conteggi a zero. Il pulsante mostra l’esito HTTP di quel tentativo. Verificare la ricezione nel bot. Per disattivare, impostare `GROKBOT_ENERGIA_WEBHOOK_ENABLED=false` e pubblicare un nuovo deploy.
+
+## Invio Assicurazioni e Allarmi senza allegati
+
+In **Upload Contratti**, dopo i dati di Assicurazioni o Allarmi si passa direttamente al carrello. **Invia pratica** fa comparire il contratto in **Verifica Contratti → Verificati** e apre la scheda di post-vendita. Il consenso privacy della pratica segue il flusso ordinario.
+
+Nel dettaglio dei Verificati, **Dati contratto** mostra la modalità di pagamento registrata. Per Assicurazioni mostra anche la ricorrenza. La migrazione di rilascio trasferisce anche le pratiche di queste due categorie già inviate e ancora in attesa, conservando gli allegati storici.
 
 ## Verifica automatica contratti — collaudo assistito
 
@@ -790,7 +796,7 @@ Durante la lettura automatica del PDF, lo step Documenti mostra il popup «Lettu
 
 Dal 09/11, caricare o trascinare il PDF nello step Documenti avvia subito la lettura del codice a barre. Il CF atteso è quello dell’intestatario Consumer o del delegato sulla PDA Business. Il Nome referente Business si gestisce in anagrafica e l’OCR della PDA lo lascia invariato. Scadenza del documento e data di firma escono dal controllo nell’upload. CF coincidente o conferma manuale portano al carrello appena sono presenti gli altri allegati obbligatori. Un avviso distingue CF non coincidente da barcode illeggibile e apre l’anteprima con conferma o sostituzione. [Dettagli e limiti](docs/IDENTITA_UPLOAD_2026-10-28.md).
 
-Il documento d’identità è obbligatorio per i nuovi contratti delle categorie diverse da Energia. Nel carrello viene selezionato una sola volta. Sulle bozze `upload-vendita-documento` crea un allegato e un PDF indipendente per ciascun contratto soggetto, con INSERT batch e pulizia delle nuove copie su errore. `finalize` verifica gli allegati obbligatori per ogni riga. Gli upload successivi da Verifica Contratti restano specifici della riga selezionata. Lo storico dal 1 luglio 2026 è stato trattato dallo script dedicato che conserva i documenti esistenti. I casi senza sorgente richiedono un’integrazione manuale.
+Il documento d’identità è obbligatorio per Mobile, Customer Base e Fisso. Nel carrello viene selezionato una sola volta. Sulle bozze `upload-vendita-documento` crea un allegato e un PDF indipendente per ciascun contratto soggetto, con INSERT batch e pulizia delle nuove copie su errore. `finalize` verifica gli allegati obbligatori per ogni riga. Gli upload successivi da Verifica Contratti restano specifici della riga selezionata. Lo script dedicato allo storico dal 1 luglio 2026 conserva i documenti esistenti e limita eventuali recuperi alle categorie soggette.
 
 ### Compilatore disdette
 

@@ -99,6 +99,11 @@ test('retroattivo ripetuto lascia invariati i contratti gia coperti', () => {
   assert.equal(planBackfill(contracts, docs).missing, 0);
 });
 
+test('il recupero documenti salta le categorie esentate dall’identità', () => {
+  const exempt = contracts.map((c, i) => ({ ...c, categoria_snapshot: ['Assicurazioni', 'Allarmi', 'Energia'][i] }));
+  assert.equal(planBackfill(exempt, []).missing, 0);
+});
+
 test('riuso esplicitamente autorizzato sceglie il documento piu recente dello stesso cliente e la cartella destinataria', () => {
   const target = { ...contracts[1], pratica_id: 'altra-pratica', storage_base_path: '2026/07/destinazione/' };
   const doc = { ...payload, id: 'vecchio', mime_type: 'application/pdf', uploaded_at: '2026-07-01' };
@@ -170,6 +175,7 @@ function finalizeFixture({ identityIds = [], readError = false, check = null, fi
       if (id === './_lib/pda-contract') return require('../netlify/functions/_lib/pda-contract');
       if (id === '../../js/fisso-core') return require('../js/fisso-core');
       if (id === '../../js/energia-core') return require('../js/energia-core');
+      if (id === '../../js/verifica-contratti-core') return require('../js/verifica-contratti-core');
       if (id === './_lib/energia-upload') return require('../netlify/functions/_lib/energia-upload');
       if (id === '../../js/customer-base-device') return require('../js/customer-base-device');
       if (id === '@supabase/supabase-js') return { createClient: () => db };
@@ -192,6 +198,23 @@ test('finalize Energia con bolletta e finalizzazione mista con identità sul sol
     [[energy, other], [bill], [energy.id], 409]
   ]) {
     const f = finalizeFixture({ storedContracts, fileDocs, identityIds });
+    const r = await f.handler({ httpMethod: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'finalize', pratica_id: pratica }) });
+    assert.equal(r.statusCode, status, r.body);
+    assert.equal(f.finalized, status === 200);
+  }
+});
+
+test('finalize Assicurazioni e Allarmi senza documenti e carrello misto con identità soltanto sul Mobile', async () => {
+  const [insurance, alarm, mobile] = contracts.map((c, i) => ({
+    ...c, categoria_snapshot: ['Assicurazioni', 'Allarmi', 'Mobile'][i]
+  }));
+  for (const [storedContracts, identityIds, status] of [
+    [[insurance, alarm], [], 200],
+    [[insurance, alarm, mobile], [insurance.id], 409],
+    [[insurance, alarm, mobile], [mobile.id], 200]
+  ]) {
+    const f = finalizeFixture({ storedContracts, identityIds });
     const r = await f.handler({ httpMethod: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ action: 'finalize', pratica_id: pratica }) });
     assert.equal(r.statusCode, status, r.body);

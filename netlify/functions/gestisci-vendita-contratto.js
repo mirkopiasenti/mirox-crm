@@ -13,6 +13,7 @@ const {
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MANUAL_REVIEW_STATES = new Set(['da_verificare', 'da_confermare', 'in_attesa_csv', 'in_attesa_verifica']);
 const { code: energyCode, isPoint } = require('../../js/energia-core');
+const { isDirectVerification } = require('../../js/verifica-contratti-core');
 const EnergyUpload = require('./_lib/energia-upload');
 const ENERGY_FIELDS = ['pod_pdr', 'assicurazione_impianti', 'numero_contratto_energia', 'ex_fornitore'];
 const CONTRACT_FIELDS = new Set([
@@ -286,6 +287,11 @@ async function updateContract({ supabase, auth, body }) {
     if (!Object.keys(patch).length) return response(200, { success: true, contratto: current });
     if (typeof patch.assicurazione_impianti === 'boolean' && current.categoria_snapshot !== 'Energia') patch.categoria_snapshot = 'Energia';
   } else if (mode === 'reopen') {
+    const category = current.categoria_snapshot?.trim()
+      || (await loadCatalogRow(supabase, 'vendita_categorie', current.categoria_id, 'id, nome'))?.nome;
+    if (isDirectVerification(category)) {
+      return response(409, { success: false, error: 'Assicurazioni e Allarmi passano direttamente nei Verificati.' });
+    }
     patch = {
       stato_controllo: 'da_controllare',
       controllato_da: null,
@@ -297,6 +303,9 @@ async function updateContract({ supabase, auth, body }) {
       const finalCategory = (patch.categoria_id && patch.categoria_id !== current.categoria_id) || !current.categoria_snapshot?.trim()
         ? (await loadCatalogRow(supabase, 'vendita_categorie', patch.categoria_id || current.categoria_id, 'id, nome'))?.nome
         : current.categoria_snapshot;
+      if (mode === 'save' && current.stato_controllo === 'da_controllare' && isDirectVerification(finalCategory)) {
+        return response(409, { success: false, error: 'Per salvare il cambio di categoria usa Conferma verifica.' });
+      }
       const energy = finalCategory?.trim().toLowerCase() === 'energia';
       if (energy) {
         const changes = energyFieldChanges(body.contratto, current);

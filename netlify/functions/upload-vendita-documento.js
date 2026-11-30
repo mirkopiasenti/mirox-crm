@@ -2,6 +2,7 @@ const Busboy = require('busboy');
 const { createClient } = require('@supabase/supabase-js');
 const Identity = require('./_lib/identita-upload');
 const { isEnergy } = require('../../js/energia-core');
+const { isDirectVerification, requiresIdentityDocument } = require('../../js/verifica-contratti-core');
 const { requireAuth: requireBaseAuth } = require('./_lib/require-auth');
 const requireAuth = (event, options = {}) => requireBaseAuth(event, { ...options, endpoint: 'upload-vendita-documento' });
 
@@ -493,6 +494,9 @@ exports.handler = async (event) => {
       }
       contrattoRow = data;
     }
+    if (isDirectVerification(contrattoRow?.categoria_snapshot)) {
+      return response(409, { success: false, error: 'I contratti Assicurazioni e Allarmi si inviano senza allegati.' });
+    }
     if (tipoDocumento === 'documento_identita' && isEnergy(contrattoRow?.categoria_snapshot)) {
       return response(409, { success: false, error: 'Per Luce & Gas carica la bolletta come allegato.' });
     }
@@ -528,10 +532,10 @@ exports.handler = async (event) => {
         .select('id, pratica_id, anagrafica_id, categoria_snapshot').eq('pratica_id', praticaId)
         .eq('anagrafica_id', anagraficaId).order('created_at').order('id');
       if (contractsError) throw contractsError;
-      const identityContracts = (contracts || []).filter(c => !isEnergy(c.categoria_snapshot));
+      const identityContracts = (contracts || []).filter(c => requiresIdentityDocument(c.categoria_snapshot));
       const identityContractId = contrattoId || identityContracts[0]?.id;
       if (!identityContractId) {
-        return response(409, { success: false, error: 'Per Luce & Gas carica la bolletta come allegato.' });
+        return response(409, { success: false, error: 'Nessun contratto della pratica richiede il documento di riconoscimento.' });
       }
       const documenti = await storeIdentityForContracts({ supabase, contracts: identityContracts, buffer: file.buffer,
         payload: { pratica_id: praticaId, contratto_id: identityContractId, anagrafica_id: anagraficaId,
