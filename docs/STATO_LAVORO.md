@@ -1,6 +1,11 @@
 # Stato del lavoro — Mirox CRM
 
-Aggiornato:2026-11-30. Promemoria di ripresa; non autorizza push, attivazioni o ripresa di attività sospese. Dettagli tecnici in AGENTS/README/databaseREADME e nelle guide citate.
+Aggiornato:2026-12-01. Promemoria di ripresa; non autorizza push, attivazioni o ripresa di attività sospese. Dettagli tecnici in AGENTS/README/databaseREADME e nelle guide citate.
+
+## Verifica Energia —01/12, conferma diretta
+
+- La rilettura della pratica Gas ha confermato bolletta e dati salvati e prova CSV valida, con la nota Da verificare sul vecchio allegato ancora presente. Su richiesta del proprietario, Luce & Gas consente Conferma verifica anche da Da verificare con prova CSV valida. In attesa CSV continua a richiedere il riscontro. La conferma resta un’azione dell’operatore.
+- La migrazione `20261201103645_energia_conferma_da_verificare.sql` aggiorna solo la funzione di ammissibilità. Prossimo passo di rilascio, migrazione prima del deploy richiesto su main.
 
 ## Assicurazioni e Allarmi senza allegati —30/11, pronto in locale
 

@@ -710,7 +710,35 @@ SET LOCAL lock_timeout`).replace(/ROLLBACK;\s*$/, 'COMMIT;');
     const otherAttempt = await claim();
     assert.equal(await finish(otherAttempt, true), true);
     assert.deepEqual(await queue(), []);
-    console.log('Verifica Energia SQL: migrazione, ACL, riscontro, esiti, coda webhook, ritentativi e rollback verificati.');
+
+    const pronta = (id, point, number) => value('SELECT vendita_energia_pronta($1,$2,$3,NULL) AS v',
+      [id, point, number]);
+    const manualNote = await value('SELECT to_jsonb(m) AS v FROM vendita_stati_verifica_manuale m WHERE contratto_id=$1', [wrongDay]);
+    const csvProof = await proof(wrongDay);
+    assert.equal(await pronta(wrongDay, newPoint(1), '0602'), false);
+    await db.exec('RESET ROLE');
+    const functionAcl = () => value(`SELECT proacl::text AS v FROM pg_proc
+      WHERE oid='public.vendita_energia_pronta(uuid,text,text,text)'::regprocedure`);
+    const previousAcl = await functionAcl();
+    await load('20261201103645_energia_conferma_da_verificare.sql');
+    assert.equal(await functionAcl(), previousAcl);
+    await db.exec('SET ROLE service_role');
+    assert.deepEqual(await value('SELECT to_jsonb(m) AS v FROM vendita_stati_verifica_manuale m WHERE contratto_id=$1', [wrongDay]), manualNote);
+    assert.deepEqual(await proof(wrongDay), csvProof);
+    assert.equal(await pronta(wrongDay, newPoint(1), '0602'), true);
+    assert.equal(await pronta(wrongDay, newPoint(0), '0602'), false);
+    assert.equal(await pronta(wrongDay, newPoint(1), '0601'), false);
+    assert.deepEqual(await confirm(wrongDay), [{ id: wrongDay }]);
+    assert.equal((await outcome(wrongDay)).length, 1);
+    assert.deepEqual(await query('SELECT stato FROM vendita_stati_verifica_manuale WHERE contratto_id=$1', [wrongDay]), []);
+
+    await setStatus('in_attesa_csv', null, null, null, sameDay);
+    assert.equal(await pronta(sameDay, newPoint(0), '0601'), false);
+    await assert.rejects(confirm(sameDay), { code: '40001' });
+    await setStatus('in_attesa_verifica', null, null, null, badDate);
+    assert.equal(await pronta(badDate, newPoint(3), '0604'), false);
+    await assert.rejects(confirm(badDate), { code: '40001' });
+    console.log('Verifica Energia SQL: conferma da Da verificare, riscontro obbligatorio, ACL, post-vendita, coda webhook e rollback verificati.');
   } finally {
     await db.close();
   }

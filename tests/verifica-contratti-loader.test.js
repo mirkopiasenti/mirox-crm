@@ -198,6 +198,49 @@ test('Energia proietta gli stati CSV e li filtra anche sulle pratiche preesisten
   assert.equal(f.context.applicaFiltri([waiting, ready], 'daVerificare')[0].id, waiting.id);
   assert.equal(f.context.applicaFiltri([waiting, ready], 'daVerificare').length, 1);
 });
+
+test('Energia conferma da Da verificare con prova CSV valida e rispetta la richiesta di un nuovo CSV', async () => {
+  const { context } = fixture();
+  const source = page.slice(page.indexOf('async function confermaVerifica('), page.indexOf('window.confermaVerifica ='));
+  vm.runInContext(source, context);
+  const contract = { id: 'energia', categoria_snapshot: 'Energia', stato_controllo: 'da_controllare',
+    pod_pdr: '00123456789012', numero_contratto_energia: '0023', updated_at: 'versione' };
+  const calls = [], alerts = [];
+  let confirmations = 0;
+  Object.assign(context, {
+    leggiPayloadDalPopup: () => ({ ana: {}, contratto: { pod_pdr: contract.pod_pdr,
+      numero_contratto_energia: contract.numero_contratto_energia }, isEnergia: true }),
+    gestisciVenditaContratto: async payload => { calls.push(payload); },
+    setTimeout() {}
+  });
+  context.document.querySelector = () => null;
+  context.window.__currentVerificaContratto = contract;
+  context.window.MiroxUI = {
+    alert: async message => { alerts.push(message); },
+    confirm: async () => { confirmations++; return true; },
+    loading: { show: () => ({ success() {}, error: assert.fail }) }
+  };
+  for (const [manual, csv, allowed] of [
+    ['da_verificare', 'in_attesa_verifica', true],
+    [null, 'in_attesa_verifica', true],
+    ['in_attesa_csv', 'in_attesa_verifica', false],
+    ['in_attesa_verifica', 'errore_csv', false],
+    ['da_verificare', 'in_attesa_csv', false],
+    ['da_verificare', null, false]
+  ]) {
+    contract.revisione = manual && { stato: manual };
+    contract.riscontro_energia = csv && { stato: csv };
+    assert.equal(context.energiaProntaPerConferma(contract), allowed);
+    await context.confermaVerifica(contract.id);
+    assert.equal(contract.revisione?.stato ?? null, manual);
+  }
+  assert.equal(confirmations, 2);
+  assert.equal(alerts.length, 4);
+  assert.ok(calls.every(call => call.action === 'update' && call.mode === 'verify'
+    && call.contratto_id === contract.id && call.expected_updated_at === contract.updated_at));
+  assert.equal(calls.length, 2);
+});
+
 test('la scheda Energia rende visibili la coda e i riscontri incerti', () => {
   const f = fixture();
   const waiting = { categoria_snapshot: 'Energia', stato_controllo: 'da_controllare' };

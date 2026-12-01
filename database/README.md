@@ -519,6 +519,8 @@ Applicata il 19/11 e riletta come `20261118231007`. Su produzione verificati in 
 
 **Formato dell’export.** La Function normalizza le date italiane con anno a due cifre in 2000–2099 prima di passare le varianti alla RPC esistente. Punti espressi in notazione scientifica provocano HTTP 400 prima della transazione, con riferimento alla riga. Schema, fonte CSV e tabelle operative non richiedono una migrazione per questa correzione.
 
+**Conferma da Da verificare del 01/12.** Applicare `20261201103645_energia_conferma_da_verificare.sql` prima del deploy. Sostituisce il corpo di `vendita_energia_pronta`, INVOKER e riservata a `service_role`. Con prova CSV valida per POD/PDR e numero correnti, lo stato manuale Da verificare consente la conferma. In attesa CSV resta bloccante. La migrazione conserva dati, privilegi e trigger esistenti. La conferma esplicita apre Controllo L&G e rimuove lo stato transitorio con i trigger ordinari.
+
 ### Coda webhook Energia per Grokbot
 
 `20261130083130_energia_webhook.sql` aggiunge `vendita_energia_webhook`, con RLS attiva, privilegi di tabella e RPC riservati a `service_role`. `vendita_energia_importa_csv_con_webhook` chiama la RPC di import preesistente e accoda nella stessa transazione solo su successo. Conta le righe normalizzate e la coda complessiva delle pratiche Energia inviate con contratto da controllare ed esito effettivo `in_attesa_verifica`, considerando l’esito manuale quando applicabile. La tabella conserva esclusivamente UUID di account e consegna, timestamp, conteggi e stato di consegna.

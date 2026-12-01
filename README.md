@@ -185,6 +185,8 @@ Un punto assente, una data mancante, non valida o diversa, una proposta ambigua 
 
 Gli utenti con accesso a Verifica Contratti possono modificare **POD/PDR**, **Assicurazione impianti**, **Numero Contratto Energia** ed **Ex Fornitore**. Nella lista in attesa si usa **Salva modifica** e nei **Verificati** si usa **Salva dati Energia**. Il tipo viene acquisito dal CSV e si vede nella scheda Energia, nei Verificati e in Controllo Luce & Gas.
 
+Con un riscontro CSV valido, puoi usare **Conferma verifica** anche da **Da verificare**, dopo aver controllato gli allegati. Lo stato **In attesa CSV** richiede un nuovo riscontro prima della conferma.
+
 Durante l’import il popup mostra il caricamento fino alla conferma del database e all’aggiornamento della lista. Il risultato finale con **OK** riporta quante pratiche hanno ricevuto numero e tipo e quanti **errori CSV** sono stati rilevati. Lo stesso CSV aggiorna gli esiti di Controllo L&G secondo le regole post-vendita, inclusa la protezione degli esiti manuali. Limite del caricamento condiviso 4 MiB.
 
 Il 20/11 tutte le 56 pratiche Energia di novembre sono state riportate a **IN ATTESA CSV** per ripetere il test. Le 30 pratiche riaperte torneranno in **Controllo Luce & Gas** quando saranno nuovamente confermate. Vedi [Stato del lavoro](docs/STATO_LAVORO.md).

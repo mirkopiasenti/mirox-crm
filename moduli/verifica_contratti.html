@@ -647,6 +647,10 @@ function statoVisibileContratto(c) {
   return stato === 'da_verificare' || stato === 'da_confermare' ? stato : 'da_controllare';
 }
 
+function energiaProntaPerConferma(c) {
+  return c?.riscontro_energia?.stato === 'in_attesa_verifica' && c.revisione?.stato !== 'in_attesa_csv';
+}
+
 function renderStatoContratto(c) {
   switch (statoVisibileContratto(c)) {
     case 'controllato': return '<span class="stato-pill">Controllato</span>';
@@ -888,8 +892,7 @@ function apriPopupDettaglio(c, opts) {
   const isAssicurazioni = categoria === 'assicurazioni';
   const verificaDiretta = isAssicurazioni || categoria === 'allarmi';
   const pagamento = isAssicurazioni ? c.modalita_pagamento_assicurazione : c.modalita_pagamento;
-  const energyProof = c.riscontro_energia?.stato === 'in_attesa_verifica';
-  const energyReady = energy && energyProof && statoVisibileContratto(c) === 'in_attesa_verifica';
+  const energyReady = energy && energiaProntaPerConferma(c);
   const statoHtml = isReadOnly ? '' : `
     <div class="det-section">
       <div class="vc-stato-toolbar">
@@ -1577,7 +1580,7 @@ function collegaCambioStato(body, c, conferma) {
         }
         c.revisione = { stato: result.stato, motivo: result.motivo, versione: result.versione };
         corrente.innerHTML = renderStatoContratto(c);
-        if (energy && conferma) conferma.disabled = stato !== 'in_attesa_verifica' || c.riscontro_energia?.stato !== 'in_attesa_verifica';
+        if (energy && conferma) conferma.disabled = !energiaProntaPerConferma(c);
         renderListaContratti('daVerificare');
         saving = false;
         m.close();
@@ -1821,7 +1824,7 @@ async function confermaVerifica(id) {
     await window.MiroxUI.alert('Salva le modifiche e carica il CSV WindTre prima di confermare.', { type: 'warning' });
     return;
   }
-  if (isEnergia && statoVisibileContratto(window.__currentVerificaContratto) !== 'in_attesa_verifica') {
+  if (isEnergia && !energiaProntaPerConferma(window.__currentVerificaContratto)) {
     await window.MiroxUI.alert('Completa il riscontro con il CSV WindTre prima di confermare.', { type: 'warning' });
     return;
   }
