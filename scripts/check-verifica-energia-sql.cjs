@@ -738,7 +738,48 @@ SET LOCAL lock_timeout`).replace(/ROLLBACK;\s*$/, 'COMMIT;');
     await setStatus('in_attesa_verifica', null, null, null, badDate);
     assert.equal(await pronta(badDate, newPoint(3), '0604'), false);
     await assert.rejects(confirm(badDate), { code: '40001' });
-    console.log('Verifica Energia SQL: conferma da Da verificare, riscontro obbligatorio, ACL, post-vendita, coda webhook e rollback verificati.');
+
+    const manualReady = fixtureId(161);
+    await newEnergy(manualReady, newPoint(8));
+    const setNumber = numero => query('UPDATE vendita_contratti SET numero_contratto_energia=$2 WHERE id=$1', [manualReady, numero]);
+    await setNumber('0720');
+    await setStatus('in_attesa_verifica', null, null, null, manualReady);
+    assert.equal(await phase(manualReady), 'in_attesa_csv');
+    assert.equal(await pronta(manualReady, newPoint(8), '0720'), false);
+    await db.exec('RESET ROLE');
+    const triggerAcl = () => value(`SELECT proacl::text AS v FROM pg_proc
+      WHERE oid='mirox_private.energia_registra_modifica_manuale()'::regprocedure`);
+    const historicalTriggerAcl = await triggerAcl();
+    await load('20261201113938_energia_conferma_riscontro_manuale.sql');
+    assert.equal(await functionAcl(), previousAcl);
+    assert.equal(await triggerAcl(), historicalTriggerAcl);
+    await db.exec('SET ROLE service_role');
+
+    assert.equal(await pronta(manualReady, newPoint(8), '0720'), true);
+    assert.equal(await pronta(manualReady, newPoint(7), '0720'), false);
+    assert.equal(await pronta(manualReady, newPoint(8), '0721'), false);
+    assert.equal(await pronta(badDate, newPoint(3), '0604'), false);
+    assert.equal(await pronta(sameDay, newPoint(0), '0601'), false);
+    await query("UPDATE vendita_contratti SET ex_fornitore='Enel Energia' WHERE id=$1", [manualReady]);
+    assert.equal(await pronta(manualReady, newPoint(8), '0720'), true);
+    await assert.rejects(query(`UPDATE vendita_contratti SET stato_controllo='controllato',
+      numero_contratto_energia='0721' WHERE id=$1`, [manualReady]), { code: '40001' });
+    await setNumber('0721');
+    const manualRow = () => query('SELECT stato, motivo FROM vendita_stati_verifica_manuale WHERE contratto_id=$1', [manualReady]);
+    assert.deepEqual(await manualRow(), []);
+    assert.equal(await pronta(manualReady, newPoint(8), '0721'), false);
+    await setStatus('da_verificare', null, null, 'Controllo richiesto', manualReady);
+    await query('UPDATE vendita_contratti SET pod_pdr=$2 WHERE id=$1', [manualReady, newPoint(7)]);
+    assert.deepEqual(await manualRow(), [{ stato: 'da_verificare', motivo: 'Controllo richiesto' }]);
+    assert.equal(await pronta(manualReady, newPoint(7), '0721'), false);
+    await setStatus('in_attesa_verifica', 'da_verificare', 1, null, manualReady);
+    const proofBeforeManualConfirmation = await proof(manualReady);
+    assert.equal(await pronta(manualReady, newPoint(7), '0721'), true);
+    assert.deepEqual(await confirm(manualReady), [{ id: manualReady }]);
+    assert.equal((await outcome(manualReady)).length, 1);
+    assert.deepEqual(await manualRow(), []);
+    assert.deepEqual(await proof(manualReady), proofBeforeManualConfirmation);
+    console.log('Verifica Energia SQL: riscontri manuali e CSV, cambi di POD/PDR o numero, ACL, post-vendita, coda webhook e rollback verificati.');
   } finally {
     await db.close();
   }

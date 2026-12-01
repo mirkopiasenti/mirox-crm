@@ -199,7 +199,7 @@ test('Energia proietta gli stati CSV e li filtra anche sulle pratiche preesisten
   assert.equal(f.context.applicaFiltri([waiting, ready], 'daVerificare').length, 1);
 });
 
-test('Energia conferma da Da verificare con prova CSV valida e rispetta la richiesta di un nuovo CSV', async () => {
+test('Energia conferma con riscontro manuale o CSV e rispetta la richiesta di un nuovo CSV', async () => {
   const { context } = fixture();
   const source = page.slice(page.indexOf('async function confermaVerifica('), page.indexOf('window.confermaVerifica ='));
   vm.runInContext(source, context);
@@ -224,7 +224,9 @@ test('Energia conferma da Da verificare con prova CSV valida e rispetta la richi
     ['da_verificare', 'in_attesa_verifica', true],
     [null, 'in_attesa_verifica', true],
     ['in_attesa_csv', 'in_attesa_verifica', false],
-    ['in_attesa_verifica', 'errore_csv', false],
+    ['in_attesa_verifica', 'errore_csv', true],
+    ['in_attesa_verifica', 'in_attesa_csv', true],
+    ['in_attesa_verifica', null, true],
     ['da_verificare', 'in_attesa_csv', false],
     ['da_verificare', null, false]
   ]) {
@@ -234,11 +236,18 @@ test('Energia conferma da Da verificare con prova CSV valida e rispetta la richi
     await context.confermaVerifica(contract.id);
     assert.equal(contract.revisione?.stato ?? null, manual);
   }
-  assert.equal(confirmations, 2);
+  contract.revisione = { stato: 'in_attesa_verifica' };
+  assert.equal(context.energiaProntaPerConferma({ ...contract, numero_contratto_energia: null }), false);
+  assert.equal(context.energiaProntaPerConferma({ ...contract, pod_pdr: '  ' }), false);
+  context.leggiPayloadDalPopup = () => ({ ana: {}, contratto: { pod_pdr: contract.pod_pdr,
+    numero_contratto_energia: '0024' }, isEnergia: true });
+  await context.confermaVerifica(contract.id);
+  assert.match(alerts.at(-1), /Salva il POD\/PDR e il numero/);
+  assert.equal(confirmations, 5);
   assert.equal(alerts.length, 4);
   assert.ok(calls.every(call => call.action === 'update' && call.mode === 'verify'
     && call.contratto_id === contract.id && call.expected_updated_at === contract.updated_at));
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 5);
 });
 
 test('la scheda Energia rende visibili la coda e i riscontri incerti', () => {
@@ -291,6 +300,8 @@ for (const energy of [false, true]) test(`il popup ${energy ? 'Energia' : 'Mobil
   const contract = f.state.daVerificare[0];
   if (energy) {
     contract.categoria_snapshot = 'Energia';
+    contract.pod_pdr = '00123456789012';
+    contract.numero_contratto_energia = '0023';
     contract.riscontro_energia = { stato: 'errore_csv', nota_csv: 'Il POD/PDR inserito non è presente nel CSV WindTre caricato.' };
     f.state.tabInAttesa = 'energia';
   }
@@ -358,6 +369,7 @@ for (const energy of [false, true]) test(`il popup ${energy ? 'Energia' : 'Mobil
   assert.equal(popup.closed, true);
   assert.match(f.nodes.listaDaVerificare.innerHTML, /leggiMotivoVerifica/);
   assert.equal(contract.stato_controllo, 'da_controllare');
+  if (energy) assert.equal(confirm.disabled, true);
 
   await toggle.emit('click');
   const nextState = energy ? 'in_attesa_verifica' : 'da_confermare';
@@ -379,7 +391,7 @@ for (const energy of [false, true]) test(`il popup ${energy ? 'Energia' : 'Mobil
   assert.equal(popup.closed, true);
   assert.equal(toggle.disabled, false);
   assert.match(current.innerHTML, energy ? /IN ATTESA VERIFICA/ : /Da confermare/);
-  if (energy) assert.equal(confirm.disabled, true);
+  if (energy) assert.equal(confirm.disabled, false);
   assert.doesNotMatch(f.nodes.listaDaVerificare.innerHTML, /leggiMotivoVerifica/);
 });
 test('l’API limita lo stato operativo e tratta i conflitti come 409', async () => {

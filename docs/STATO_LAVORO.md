@@ -2,10 +2,12 @@
 
 Aggiornato:2026-12-01. Promemoria di ripresa; non autorizza push, attivazioni o ripresa di attività sospese. Dettagli tecnici in AGENTS/README/databaseREADME e nelle guide citate.
 
-## Verifica Energia —01/12, conferma diretta
+## Verifica Energia —01/12, conferma diretta pubblicata
 
 - La rilettura della pratica Gas ha confermato bolletta e dati salvati e prova CSV valida, con la nota Da verificare sul vecchio allegato ancora presente. Su richiesta del proprietario, Luce & Gas consente Conferma verifica anche da Da verificare con prova CSV valida. In attesa CSV continua a richiedere il riscontro. La conferma resta un’azione dell’operatore.
-- La migrazione `20261201103645_energia_conferma_da_verificare.sql` aggiorna solo la funzione di ammissibilità. Prossimo passo di rilascio, migrazione prima del deploy richiesto su main.
+- Migrazione sorgente `20261201103645_energia_conferma_da_verificare.sql` applicata e riletta come `20261201104020`. Conservati i privilegi service-only, le impronte delle 24 pratiche pendenti, il trigger di conferma e la RPC webhook. Diciassette pratiche diventano confermabili col loro CSV valido, inclusa la pratica Gas citata. Zero cambi fuori perimetro.
+- Build e 924/924 test sulla copia del commit, SQL PGlite verde su CSV obbligatorio, conferma da Da verificare, pulizia nota e creazione Controllo L&G. Aggiornati README, AGENTS e databaseREADME. Push `ad3d783` su main, CI `46629004761` verde Linux e Windows. Netlify `6b0ea436a99069826db6dfa7` online alle 11:41 Europe/Rome. SHA, due pagine con URL brevi, core Energia e due API senza sessione verificati via HTTP. Prossimo passo operativo, conferma dal dettaglio dopo il controllo degli allegati.
+- Rettifica richiesta dopo la diagnosi in sola lettura di una pratica Gas del 17/11. L’esito manuale In attesa verifica abilita ora la conferma con POD/PDR e numero salvati, anche se il CSV è ancora in attesa o in errore. Una modifica effettiva di punto o numero invalida l’esito favorevole. La migrazione `20261201113938_energia_conferma_riscontro_manuale.sql` sostituisce soltanto due funzioni esistenti, da applicare prima del push richiesto.
 
 ## Assicurazioni e Allarmi senza allegati —30/11, pronto in locale
 

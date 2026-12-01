@@ -648,7 +648,9 @@ function statoVisibileContratto(c) {
 }
 
 function energiaProntaPerConferma(c) {
-  return c?.riscontro_energia?.stato === 'in_attesa_verifica' && c.revisione?.stato !== 'in_attesa_csv';
+  return Boolean(c?.pod_pdr?.trim() && c.numero_contratto_energia?.trim()
+    && c.revisione?.stato !== 'in_attesa_csv'
+    && (c.revisione?.stato === 'in_attesa_verifica' || c.riscontro_energia?.stato === 'in_attesa_verifica'));
 }
 
 function renderStatoContratto(c) {
@@ -1821,17 +1823,17 @@ async function confermaVerifica(id) {
   const { ana, contratto, isEnergia } = leggiPayloadDalPopup();
   if (isEnergia && ['pod_pdr', 'numero_contratto_energia'].some(key =>
     contratto[key] !== (window.__currentVerificaContratto?.[key]?.trim() || null))) {
-    await window.MiroxUI.alert('Salva le modifiche e carica il CSV WindTre prima di confermare.', { type: 'warning' });
-    return;
-  }
-  if (isEnergia && !energiaProntaPerConferma(window.__currentVerificaContratto)) {
-    await window.MiroxUI.alert('Completa il riscontro con il CSV WindTre prima di confermare.', { type: 'warning' });
+    await window.MiroxUI.alert('Salva il POD/PDR e il numero di contratto prima di confermare.', { type: 'warning' });
     return;
   }
   if (isEnergia && !contratto.numero_contratto_energia) {
     await window.MiroxUI.alert('Per i contratti Energia è obbligatorio inserire il <strong>Numero Contratto Energia</strong> prima di poter confermare la verifica.', { type: 'warning', title: 'Campo obbligatorio', html: true });
     const inp = document.getElementById('vc_numero_contratto_energia');
     if (inp) inp.focus();
+    return;
+  }
+  if (isEnergia && !energiaProntaPerConferma(window.__currentVerificaContratto)) {
+    await window.MiroxUI.alert('Salva POD/PDR e numero di contratto. Dopo il controllo manuale, imposta In attesa verifica, oppure completa il riscontro con il CSV WindTre.', { type: 'warning' });
     return;
   }
   // Migration 035: se smartphone_reload=Si, la modalita e' obbligatoria.

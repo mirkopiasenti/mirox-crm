@@ -325,7 +325,7 @@ async function updateContract({ supabase, auth, body }) {
         });
         if (error) throw error;
         if (!ready) return response(409, { success: false,
-          error: 'Ricarica la pratica. Serve il riscontro del CSV WindTre prima di confermare.' });
+          error: 'Riapri la pratica e controlla POD/PDR, numero di contratto ed esito prima di confermare.' });
       } else if (mode === 'verify') {
         const cfg = await supabase.from('vendita_verifica_config').select('modalita').eq('id', true).maybeSingle();
         if (cfg.error && !['42P01', 'PGRST205'].includes(cfg.error.code)) throw cfg.error;
