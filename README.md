@@ -197,7 +197,7 @@ Se abilitato, il solo import da **Verifica Contratti → In Attesa → Energia**
 
 Il timeout HTTP è di 10 secondi. Dopo un errore si riprova dopo 30 secondi e, al secondo errore, dopo 2 minuti. I log Functions di Netlify riportano l’identificativo dell’invio, la data, il numero di tentativo e l’esito HTTP o un codice tecnico. Chiave, URL e risposta del destinatario restano fuori dai log. La stessa `Idempotency-Key` accompagna i tentativi di un singolo evento.
 
-Per l’attivazione, applicare prima la migrazione della coda. Sul sito Netlify **mirox-crm** impostare le tre variabili `GROKBOT_ENERGIA_WEBHOOK_*` con ambito **Functions** e contesto **Production**. Usare l’URL HTTPS fornito dal bot, la sua chiave segreta e `GROKBOT_ENERGIA_WEBHOOK_ENABLED=true`, quindi avviare un deploy. La configurazione è disattivata per impostazione predefinita.
+Per l’attivazione in un nuovo ambiente, applicare prima la migrazione della coda. Impostare le tre variabili `GROKBOT_ENERGIA_WEBHOOK_*` come Secret Netlify con contesto **Production**. Sul piano attuale del sito **mirox-crm** gli ambiti sono **Builds**, **Functions** e **Runtime**. Sui piani che consentono di scegliere un ambito singolo, è sufficiente **Functions**. Usare l’URL HTTPS fornito dal bot, la sua chiave segreta e `GROKBOT_ENERGIA_WEBHOOK_ENABLED=true`, quindi avviare un deploy. La configurazione è disattivata per impostazione predefinita.
 
 Da **Admin → Configurazioni → Catalogo Vendita → Webhook Energia**, cliccare **Invia webhook di prova**. La prova invia un singolo POST con `event: "test"`, l’account Admin e i due conteggi a zero. Il pulsante mostra l’esito HTTP di quel tentativo. Verificare la ricezione nel bot. Per disattivare, impostare `GROKBOT_ENERGIA_WEBHOOK_ENABLED=false` e pubblicare un nuovo deploy.
 
@@ -957,9 +957,9 @@ Dettagli e regole complete in [`AGENTS.md`](AGENTS.md); [`CLAUDE.md`](CLAUDE.md)
 |---|---|---|
 | `SUPABASE_URL` | sì | `https://lbgwamhjkjjfwgusafbi.supabase.co` |
 | `SUPABASE_SERVICE_ROLE_KEY` | sì | Service role key (NON la anon/publishable — solo lato server) |
-| `GROKBOT_ENERGIA_WEBHOOK_URL` | per il webhook Energia | URL HTTPS del destinatario. Solo Functions in Production |
-| `GROKBOT_ENERGIA_WEBHOOK_KEY` | per il webhook Energia | Segreto Bearer. Solo Functions in Production |
-| `GROKBOT_ENERGIA_WEBHOOK_ENABLED` | per il webhook Energia | `true` abilita import e prova Admin in Production. Default `false` |
+| `GROKBOT_ENERGIA_WEBHOOK_URL` | per il webhook Energia | URL HTTPS del destinatario. Secret solo in Production |
+| `GROKBOT_ENERGIA_WEBHOOK_KEY` | per il webhook Energia | Segreto Bearer. Secret solo in Production |
+| `GROKBOT_ENERGIA_WEBHOOK_ENABLED` | per il webhook Energia | Secret solo in Production. `true` abilita invio da import e prova Admin. Default `false` |
 | `MIROX_DEPLOY_ENV` | sì nello staging | `staging`; su `main` il default e' `production` |
 | `MIROX_PUBLIC_SUPABASE_URL` | sì nello staging | URL pubblico del progetto Supabase staging, generato in `dist/js/config.js` |
 | `MIROX_PUBLIC_SUPABASE_ANON_KEY` | sì nello staging | Publishable/anon key staging; service role e secret key vengono rifiutate |

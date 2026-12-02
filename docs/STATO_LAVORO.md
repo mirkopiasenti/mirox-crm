@@ -1,47 +1,65 @@
 # Stato del lavoro — Mirox CRM
 
-Aggiornato:2026-12-01. Promemoria di ripresa; non autorizza push, attivazioni o ripresa di attività sospese. Dettagli tecnici in AGENTS/README/databaseREADME e nelle guide citate.
+Aggiornato:2026-12-02. Promemoria di ripresa; non autorizza push, attivazioni o ripresa di attività sospese. Dettagli tecnici in AGENTS/README/databaseREADME e nelle guide citate.
+
+## Magis multisito nel Compilatore PDF Energy —02/12, pubblicato
+
+- Intervento nel repository separato `MIROX CRM - Energy`, ramo main da `d80b36f`. Magis conserva il primo POD e il primo PDR nel contratto e compila i punti aggiuntivi nei due allegati ufficiali di Luce e Gas. Offre ereditarietà di offerta e decorrenza, ripete gli allegati quando cambiano i dati comuni o finisce lo spazio, conserva le impronte nell’archivio PDF.
+- Build Energy e 26/26 test verdi. Verificati con dati sintetici due Luce, due Gas e pratica mista con 13 POD e 15 PDR aggiuntivi, anteprime statiche e pagine firma. Aggiornata la guida AGENTS di Energy. Push richiesto e completato con `883c735` su main. Verificati via HTTPS la pagina Energy, il compilatore e i due allegati serviti da Netlify, identici byte per byte ai moduli nel commit.
+- Simulazione richiesta: PDF statico con tre Gas e due Luce in `output/pdf/magis-simulazione-3-gas-2-luci.pdf`. Verificate tutte e sei le pagine e la ripartizione delle cinque forniture. Dati fittizi marcati su ogni pagina.
 
 ## Verifica Energia —01/12, conferma diretta pubblicata
 
 - La rilettura della pratica Gas ha confermato bolletta e dati salvati e prova CSV valida, con la nota Da verificare sul vecchio allegato ancora presente. Su richiesta del proprietario, Luce & Gas consente Conferma verifica anche da Da verificare con prova CSV valida. In attesa CSV continua a richiedere il riscontro. La conferma resta un’azione dell’operatore.
 - Migrazione sorgente `20261201103645_energia_conferma_da_verificare.sql` applicata e riletta come `20261201104020`. Conservati i privilegi service-only, le impronte delle 24 pratiche pendenti, il trigger di conferma e la RPC webhook. Diciassette pratiche diventano confermabili col loro CSV valido, inclusa la pratica Gas citata. Zero cambi fuori perimetro.
 - Build e 924/924 test sulla copia del commit, SQL PGlite verde su CSV obbligatorio, conferma da Da verificare, pulizia nota e creazione Controllo L&G. Aggiornati README, AGENTS e databaseREADME. Push `ad3d783` su main, CI `46629004761` verde Linux e Windows. Netlify `6b0ea436a99069826db6dfa7` online alle 11:41 Europe/Rome. SHA, due pagine con URL brevi, core Energia e due API senza sessione verificati via HTTP. Prossimo passo operativo, conferma dal dettaglio dopo il controllo degli allegati.
-- Rettifica richiesta dopo la diagnosi in sola lettura di una pratica Gas del 17/11. L’esito manuale In attesa verifica abilita ora la conferma con POD/PDR e numero salvati, anche se il CSV è ancora in attesa o in errore. Una modifica effettiva di punto o numero invalida l’esito favorevole. La migrazione `20261201113938_energia_conferma_riscontro_manuale.sql` sostituisce soltanto due funzioni esistenti, da applicare prima del push richiesto.
+- Rettifica richiesta dopo la diagnosi in sola lettura di una pratica Gas del 17/11. L’esito manuale In attesa verifica abilita ora la conferma con POD/PDR e numero salvati, anche se il CSV è ancora in attesa o in errore. Una modifica effettiva di punto o numero invalida l’esito favorevole.
+- Migrazione `20261201113938_energia_conferma_riscontro_manuale.sql` applicata e riletta come `20261201114336`, due funzioni INVOKER service-only con privilegi esistenti. Impronta delle 17 pendenti identica, da 10 a 11 confermabili. Riletta dopo il deploy la pratica Gas, ancora in attesa dell’azione dell’operatore e confermabile con il riscontro manuale.
+- Build e 924/924 test sulla copia del rilascio, SQL PGlite verde su riscontri manuali e CSV, cambi di POD/PDR o numero, ACL, Controllo L&G e rollback. Guide README, AGENTS e databaseREADME aggiornate. Push `f9437af` su main, CI `46639294159` verde Linux e Windows. Netlify `6b0eb308a57d69d88844a00d` pubblicato alle 12:45 Europe/Rome. SHA, due pagine con URL brevi, core Energia e due API senza sessione verificati via HTTP. Prossimo passo operativo, conferma dal dettaglio.
 
-## Assicurazioni e Allarmi senza allegati —30/11, pronto in locale
+## Assicurazioni e Allarmi senza allegati —30/11, pubblicato
 
 - Upload Contratti passa dai dati al carrello, senza PDA, identità o altri allegati per le due categorie. Nei carrelli misti il controllo e le copie d’identità riguardano le sole righe soggette. Il consenso privacy segue il flusso ordinario.
 - La migrazione `20261130222718_verifica_diretta_assicurazioni_allarmi.sql` porta le due categorie nei Verificati all’invio e recupera i pendenti già inviati. Apre Controllo Assicurazioni con esito vuoto e Controllo Allarmi in In Attesa. Il dettaglio mostra il pagamento salvato e la ricorrenza per Assicurazioni. Gli allegati storici restano consultabili.
 - Build e 923/923 test verdi in copia isolata. Verificati creazione/finalizzazione, carrelli misti, navigazione e dettaglio Verificati. PGlite 0.5.13 ha verificato trigger post-vendita, stato storico, permessi, ordine della coda, retry e rollback dell’invio su errore. README, AGENTS e databaseREADME allineati.
-- Prossimo passo al rilascio autorizzato: applicare la migrazione prima del deploy, poi rileggere il passaggio a Verificati e le righe post-vendita. Produzione ancora alla versione precedente.
+- Migrazione confermata dal proprietario, applicata e riletta come `20261130224944`. Trigger attivo con funzione INVOKER service-only. Zero pendenti da trasferire, 51 contratti, 55 allegati e 51 righe post-vendita identici per impronta. Funzioni precedenti e advisor sicurezza invariati. Otto assicurazioni storiche hanno modalità e ricorrenza assenti e mostrano «—».
+- Push `4cb2375` su main. CI `46530990070` verde su Linux e Windows, Netlify `6b0dfda86781ce1777087c11` online alle 23:51 Europe/Rome. SHA pubblicato, quattro pagine HTML con URL brevi, tre asset JS e tre risposte API 401 senza sessione verificati via HTTP. Prossimo passo operativo al normale invio di una pratica.
 
-## Webhook Grokbot da import Energia —30/11
+## Webhook Grokbot da import Energia —30/11, attivo
 
 - Il CSV da Verifica Contratti → Energia accoda atomicamente solo su successo e switch attivo. Ultimo import per account dopo 5 minuti, POST in background, timeout 10 secondi e ritentativi dopo 30 secondi e 2 minuti. Il cron esistente recupera la coda indipendentemente dal vecchio verificatore.
-- Pulsante **Invia webhook di prova** in Admin → Configurazioni → Catalogo Vendita. Evento `test`, conteggi a zero, ruolo attivo riletto. Segreti e URL solo Netlify Functions, contesto Production. L’attivazione richiede la configurazione del proprietario.
+- Pulsante **Invia webhook di prova** in Admin → Configurazioni → Catalogo Vendita. Evento `test`, conteggi a zero, ruolo attivo riletto. Configurazione solo nei Secret Netlify Production, con ambiti Builds/Functions/Runtime autorizzati dal proprietario per il piano corrente.
 - Build e 920/920 test verdi in copia isolata, SQL PGlite verde. Migrazione `20261130083130_energia_webhook.sql` applicata e riletta come `20261130083944`. Coda vuota, RLS e grant service-only verificati e impronta della RPC import storica identica. Guide aggiornate.
-- Prossimo passo dopo la pubblicazione: configurare le variabili su Netlify e collaudare la ricezione dal pulsante Admin.
+- Push richiesto `d626bf0` su main. CI `46383788660` verde Linux e Windows, primo deploy Netlify `6b0d369940cdac5e89a3afde`. Due URL Admin HTTP 200 con script identici, JS import identico, due API 401 senza JWT e route background 202. Test HTTP locale con Bearer e timeout di 10.005 ms.
+- Attivazione 30/11 alle 10:40 Europe/Rome. Tre Secret salvati e riletti a livello sito esclusivamente in Production. File temporaneo della chiave rimosso. Deploy `6b0d441dccb0a233df874c09` pubblicato sullo stesso SHA, confermato via API e JavaScript servito. Pulsante pubblico presente nella pagina Admin e API di prova HTTP 401 senza sessione. README locale allineato agli ambiti autorizzati. Prossimo passo: prova con la sessione Admin e conferma di ricezione in Grokbot.
 
-## Subentri, limite codice cliente —26/11
+## Subentri, limite codice cliente —26/11, pubblicato
 
 - Nei quattro percorsi con modulo arrivano nel PDF al massimo 10 caratteri stampabili, uno per casella originale. Lettere, zeri, punti e simboli ammessi. Oltre 10 il compilatore segnala l’errore alla conferma senza troncare il valore. Il server blocca sia la nuova bozza sia la generazione da una bozza precedente oltre il limite. I PDF già archiviati restano consultabili. Nessuna migration.
-- Build e 910/910 test in copia isolata, di cui 40 Subentri. Verificati submit senza chiamata API oltre il limite, blocco lato server, PDF valido identico byte per byte e render Poppler delle caselle. Guide aggiornate. Push richiesto dal proprietario.
+- Build e 910/910 test in copia isolata, di cui 40 Subentri. Verificati submit senza chiamata API oltre il limite, blocco lato server, PDF valido identico byte per byte e render Poppler delle caselle. Guide aggiornate.
+- Push richiesto `fb5e1e6` su main. CI `45792862423` verde Linux/Windows. Netlify `6b07fc974f462f9b23fe99c1` verificato alle 10:33 Europe/Rome tramite SHA pubblicato. Due URL HTML, due JS e il CSS corrispondono alla build salvo il link Dashboard riscritto da Netlify. Due API 401 senza sessione. Prove in `.backup-private/release-subentri-limite-20261126/`. Prossimo passo: normale uso dei moduli.
 
-## Fissi Extra Gara P.IVA —30/11, in locale
+## Fissi Extra Gara P.IVA —30/11, pubblicato
 
 - Non FTTC nel mese di firma anche prima della verifica, KO esclusi. FTTC solo Attivo e nel mese di attivazione, riconosciuto anche da tecnologia sul contratto. Legnago Business, punti extra del contratto e reinserimenti Fisso finalizzati. Stessa regola per soglia personale, Dashboard/PNG, Target e monitor.
-- Migrazione locale `20261130081451_monitor_fisso_extra_piva.sql` per il lettore TV v2. Build e 915/915 test in copia isolata, 107 verifiche SQL PGlite. Provati FTTC tra ottobre, novembre e dicembre, conteggio singolo, soglia personale e minimizzazione TV. Guide AGENTS/README/databaseREADME e Monitor aggiornate. Prossimo passo: applicare la migrazione e pubblicare su richiesta.
+- Migrazione `20261130081451_monitor_fisso_extra_piva.sql` applicata e riletta come `20261130082107`. Permessi e wrapper del monitor invariati, credenziale vuota negata. Build e 915/915 test in copia isolata, 107 verifiche SQL PGlite. Provati FTTC tra ottobre, novembre e dicembre, conteggio singolo, soglia personale e minimizzazione TV. Guide AGENTS/README/databaseREADME e Monitor aggiornate.
+- Push richiesto `5de9a8f` su main. CI `46381005241` verde Linux e Windows, Netlify `6b0d320d4d86cf7407eb42de` online. Dashboard e motore HTTP 200 e corrispondenti alla build, hash nel manifest TV verificato. Prossimo passo operativo: ricaricare la Dashboard se già aperta.
+- Verifica in sola lettura del calo di novembre. Replay dei due motori sugli stessi 5 Fissi Business di Legnago: da 4 a 2 punti Extra. Due FTTC 200 ancora In Attivazione senza data valgono 1 punto ciascuno nel mese in cui saranno Attivi. Nessuna correzione richiesta.
+- Verifica del Fisso attribuito a Cerea. L’originale del 09/11 è KO e il reinserimento finalizzato del 27/11 è attribuito a Mirko, ancora In Attivazione. Entrambe le righe riportano Legnago come punto vendita. Il reinserimento è uno dei due FTTC esclusi dal totale di novembre. Nessuna scrittura.
 
-## Soglia Extra Gara P.IVA —27/11
+## Soglia Extra Gara P.IVA —27/11, pubblicata
 
 - Da novembre 2026 la soglia personale Business richiede 10 punti Extra Gara P.IVA. Stesso perimetro dell’Avanzamento P.IVA, soli punti del singolo operatore, con data di attivazione per W3 Protetti. Gli altri requisiti a pezzi e gli importi delle righe si mantengono. Riepilogo e avviso Partita IVA esprimono i punti anche nel PNG. Nessuna migrazione.
 - Riprodotto il confine 9,99/10 e verificati attribuzione, alias, stati, negozio, reinserimenti e date. L’estratto di novembre restituisce 34,50 punti personali complessivi e 34,50 punti nell’Avanzamento. Build e 913 test verdi. Guide aggiornate. Push richiesto dal proprietario.
+- Push `382bbe9` su main. CI `46047084771` verde Linux e Windows. Netlify `6b09c6e9e0ca7b4da149acef` online con SHA verificato. Dashboard e core HTTP 200 e identici alla build per script e JS. L’impronta del core nel manifest monitor coincide. Prossimo passo operativo: ricaricare Gare Individuali se era aperta.
 
-## W3 Protetti, data di attivazione —27/11
+## W3 Protetti, data di attivazione —27/11, pubblicato
 
 - In Controllo Allarmi lo stato OK richiede la data di attivazione. W3 Protetti P.IVA ed Extra Gara P.IVA usano il mese di attivazione in Dashboard, PNG, Target e monitor. In Attesa corrisponde allo stato tecnico In Attivazione. Standard e Gare conservano il mese di firma.
-- Due migrazioni. Prima data e lettore monitor, poi riapertura dei soli OK senza data e validazione del vincolo dopo il deploy. Prima lettura in produzione: 10 OK e 5 KO. Build e 912 test verdi, inclusi il flusso UI e il confine ottobre/novembre. 90 verifiche SQL isolate verdi. Guide aggiornate. Dopo la pubblicazione e il ripristino, il proprietario ricompila le date.
+- Build e 912 test verdi, inclusi il flusso UI e il confine ottobre/novembre. 90 verifiche SQL isolate verdi. Guide e guida monitor aggiornate. Prima migrazione applicata e riletta come `20261127145529`, con tutti i controlli esistenti intatti.
+- Push su richiesta `85a221a` su main. CI `46020326719` verde su Linux e Windows, Netlify `6b0999fa2e2f0b5031eec6c5` online. Controllo Allarmi, Dashboard Pezzi e due core verificati via HTTP 200 e confronto con la build.
+- Dopo il deploy, seconda migration applicata e riletta come `20261127145724`. Dieci OK senza data riportati In Attesa, zero OK senza data e vincolo validato. Cinque KO, contratti, associazioni, policy e privilegi identici. Copia precedente in `.backup-private/allarmi-attivazione-20261127/`. Prossimo passo: il proprietario ricarica Controllo Allarmi e ricompila le date effettive.
+- Estrazione Business del 27/11 alle 16:00 Europe/Rome in sola lettura. 29 contratti di novembre, tutti Legnago. Gare 31 punti, Extra registrati 29,5, Extra Gara P.IVA di novembre 34,5 con i 5 punti di un allarme del 30/10 attivato il 19/11. XLSX privato verificato con aggregati SQL e motore Dashboard. Nessun seguito richiesto.
 
 ## Subentri, caselle del codice cliente —pubblicate il 26/11
 
@@ -53,7 +71,14 @@ Aggiornato:2026-12-01. Promemoria di ripresa; non autorizza push, attivazioni o 
 
 - Verificati via HTTPS pagina, CSS e script del monitor pubblicato. Anteprima verticale 1080×1920 con Day by Day, agenda e mensile, popolata con dati di esempio; nella colonna giornaliera di novembre compaiono Matteo, Mirko e Cerea. HTML statico e PNG consegnati fuori dal repo. Otto test DOM verdi. I valori live e la versione installata richiedono verifica dalla postazione associata.
 
-## Sprint Monitor Legnago —24/11
+## Sprint Monitor Legnago —24/11, rettifica 28/11
+
+- Traguardo finale confermato dal proprietario il 30/11: 35,50 punti Extra Gara P.IVA. Ripristinata e riletta alle 10:16 Europe/Rome la sola base privata della metrica 21 a 33,50, dopo la ripartenza delle 09:03. Totale corrente 34,50, residuo −1 verificato col motore TV. Scadenza 30/11 inclusa. Evidenze in `.backup-private/sprint-monitor-20261130/`. Prossimo aggiornamento tramite lettura dati ordinaria.
+
+- Diagnosi del −1 mostrato il 30/11 alle 09:00 Europe/Rome. Verificati in sola lettura base, totale corrente e contributi per contratto con il motore del monitor: unico incremento di 1 punto Extra Gara P.IVA da FTTC 200 Business inserito il 27/11, entrato In Attivazione nel controllo Fissi il 30/11 alle 08:44. Nessuna modifica applicativa o ai dati di produzione. Evidenze in `.backup-private/sprint-monitor-20261130/`.
+
+- Rettifica richiesta il 28/11. Mobile, Fisso e Luce & Gas con OK verde fisso. Partita IVA da −2 punti rispetto al totale Extra Gara P.IVA riletto il 28/11 alle 17:36 Europe/Rome, aggiornamento col delta dei punti mensili e OK a traguardo raggiunto. Ritorno al mensile il 1° dicembre confermato.
+- Build e 914/914 test, 98 verifiche PGlite, replay sulla base reale e confronto del lettore in produzione. Guide aggiornate. Migration `20261128163629_monitor_rettifica_sprint_novembre.sql` applicata e riletta come `20261128164257`. Inizializzata e riletta una sola riga P.IVA; RLS attiva e lettura diretta negata ai ruoli browser. Push richiesto `3d50dfc` su main. Netlify verificato online alle 17:44 Europe/Rome: manifest, 12 asset, due URL HTML, CSS, JS e hash ZIP. CI `46166643521` verde su Linux e Windows. Prossimo passo: download automatico del manifest dalla TV associata. Prove private in `.backup-private/sprint-monitor-20261128/`.
 
 - Pubblicato “Chiudiamo novembre” in toni di grigio: residui Mobile +30, Fisso +8, Business +12 da EXTRA GARA P.IVA, Luce & Gas +5 da Standard. Base mensile fissata il 24/11 alle 23:01 Europe/Rome e conservata nella proiezione riservata. Dal 1° dicembre Europe/Rome ritorna il riquadro precedente. Day by Day e agenda conservati.
 - Migration sorgente `20261124215619_monitor_sprint_novembre.sql`, applicata/riletta come `20261124220113`. RLS e assenza di grant verificati, quattro basi rilette. Build e suite 907/907 in copia isolata, 79 verifiche SQL PGlite includono riservatezza, revisione e trasporto v2. DOM verifica punti decimali, rettifica e passaggio a dicembre.
@@ -180,6 +205,11 @@ Aggiornato:2026-12-01. Promemoria di ripresa; non autorizza push, attivazioni o 
 - Build e873/873test verdi in copia pulita aggiornata a f6523b6;98mirati monitor/core/Target/DOM/host/updater, simulazione1000poll senza Netlify/un solo trasferimento completo. PGlite63check nuova RPC e55registro legacy verdi. Nel checkout il test link considera erroneamente HTML nei backup privati ignorati; nessuna modifica a tali backup/test estranei. Nessun browser; collaudo production in transazione annullata,0dispositivi test persistenti.
 - README/AGENTS/CLAUDE/databaseREADME/guidaMonitor/LEGGIMI aggiornati. Proprietario autorizza19/11 migration e push.87/88tabelle identiche per impronta; solo checkpoint del cron Guardian variato durante la finestra, strutture/policy/grant/trigger/funzioni precedenti e advisor invariati. Pubblicato runtime bcf2009, Netlify6afeed2cc8e8a2b629369ea0; CI44526065285 Linux/Windows verde873test e prove native installazione/SYSTEM/DPAPI/aggiornamento/rollback. Mock QA corretto in0138569 senza nuovo deploy. HTTP manifest API2/12asset/ZIP25file/SHA/pagine/PrettyURL/API401–403/preflight RPC verificati. Prove private release-tv-diretto-20261119. Proprietario conferma installazione riuscita e TV funzionante dopo prima foto ERR_CONNECTION_REFUSED; causa boot non provata, prossimo riavvio da ricontrollare. LogSupabase143risposte20013:49:07–13:56:23Rome,heartbeat attivo; Netlify19,99/minprima,ultima13:47:29e0invocazioni13:49–13:57:40(log puntuali,paginazione completa). Prove private consumi-netlify-prima-dopo.json; misura relativa al pacchetto3s prima del rilascio30s.
 
+## Netlify —verifica consumi TV 28/11
+
+- Lettura API alle 09:33 Europe/Rome. Dopo il passaggio da circa 20 chiamate al minuto a zero misurato il 19/11, nessuna invocazione di `monitor-kpi` nelle metriche disponibili dal 21/11 al 28/11, con altre Functions presenti in ogni giornata. Le metriche 19–20/11 non sono più disponibili nella vista consultata. Per la TV restano il controllo statico del manifest ogni 15 minuti e la banda dei download.
+- Medie giornaliere account, 15–18/11 → 20–27/11. Compute Functions 85,44 → 33,23 crediti (−61,1%), richieste web 7,98 → 1,74 (−78,3%), totale 193,09 → 126,14 (−34,7%). Nel ciclo in corso 1.943,01 crediti usati, di cui 1.110 per 74 deploy di produzione, e 56,99 crediti disponibili. Evidenze aggregate in `.backup-private/netlify-crediti-20261128/`. Prossimo controllo dal riepilogo di fatturazione Netlify. Nessuna modifica alla configurazione.
+
 ## Netlify —diagnosi crediti18/11
 
 - Free sospeso14/11 per Functions limit (HTTP503/usage_exceeded), Personal9USD/1000crediti attivato dal proprietario e sito ripristinato. Account12maggio2025, ciclo14novembre–14dicembre.
@@ -211,12 +241,14 @@ Aggiornato:2026-12-01. Promemoria di ripresa; non autorizza push, attivazioni o 
 
 ## Roster, gare, planning e TV installata
 
-- Uscita Vincenzo14/11:e0d8752/migration20261114090359. Da novembre escluso da Day/Gare/Mensile/PNG/Target/Admin/Personale, nessun sostituto; ottobre e precedenti con Francesca. Account conservato/disabilitato, UUID storico immutato. Planning conserva raw/turni cessati e merge da vecchi client; nessuna rigenerazione turni altrui.
 - Day by Day 27/11. Su richiesta, il `Cambio Piano - MOBILE` Business aggiunge 1 pezzo alla riga `CAMBIO PIANO EASY PAY`, anche nelle date passate. Solo Legnago e inserimenti originali. I TIED continuano a contare e il `Cambio Piano - FISSO` Business è escluso. Aggiornata e riletta in produzione la sola regola della riga 13, con retry idempotente. Impronte delle altre righe, metriche e obiettivi identiche. 64 test mirati verdi e prova della pagina e del core con regola live e contratti sintetici. README, AGENTS e databaseREADME aggiornati. Prossimo caricamento della Dashboard legge la nuova regola.
+- Push richiesto 27/11 e completato con `24aa4c1` su main. Build e 910/910 test in copia isolata. CI `45975650777` verde su Linux e Windows. Netlify `6b0950064d6e37cb3752f951` online con SHA verificato, Dashboard e core HTTP 200, script inline e core identici alla build. Prossimo passo operativo: ricaricare la Dashboard se era aperta prima del cambio.
+- Uscita Vincenzo14/11:e0d8752/migration20261114090359. Da novembre escluso da Day/Gare/Mensile/PNG/Target/Admin/Personale, nessun sostituto; ottobre e precedenti con Francesca. Account conservato/disabilitato, UUID storico immutato. Planning conserva raw/turni cessati e merge da vecchi client; nessuna rigenerazione turni altrui.
 - CC da novembre dipende dalla sola presenza Matteo, conferma esplicita proprietario. Snapshot approvato, assenze/riposi/chiusure/offsite e durata intera; fallback legacy senza prima pubblicazione. Nessun appuntamento spostato. Guida docs/PLANNING_PERSONALE.md;789test/113checkSQL/HTTP verdi.
 - Gare04/11: replica ottobre→novembre2026–dicembre2100 applicata,19580INSERT/890mesi, Avanzamento escluso. Poi11570descrizioni e2670soglie Fisso aggiornate. Retry replica originale può segnalare conflitto con descrizioni successive: mai sovrascrivere. Storico/catalogo/profili/finanze estranee verificati.
 - Accesso bonus da novembre. 10 Fissi, 10 Luce & Gas, 1 Fisso Business incluso nei 10 e 10 punti personali Extra Gara P.IVA. Requisiti obbligatori anche per i bonus squadra. Il totale è zero se manca una soglia. Avviso se almeno una riga paga 1 EUR. Dettagli nella sezione Soglia Extra Gara P.IVA.
 - Avanzamento FISSI: due negozi/ConsumerBusiness, nonFTTC mese firma/stati ammessi o pendenti, FTTC Attivo/mese attivazione; reinserimenti finalizzati inclusi31/10. EnergiaPIVA noAnnullato/Rifiutato, Standard noRifiutato; NettoStandard esiti utili/ultimoCSVglobale/popup aggregati. CAMBI PIANO metrica23 con target separato. Core condiviso, nessun target dedotto dai bonus individuali.
+- Verifica Extra Gara P.IVA 27/11. La metrica attiva è Business, solo Legnago, senza filtro generale Verifica Contratti. Mobile, Assicurazioni ed Energia possono contribuire già in attesa di verifica. Energia esclude Rifiutato/Annullato, Fisso richiede In Attivazione/Attivo, Allarmi richiede OK. Configurazione riletta in produzione e filtri provati nel core su dati sintetici. Nessuna modifica applicativa richiesta.
 - TV precedente:helper42ddc96/layout0536f25, manifest4ae3bc51, ZIP22file/API1, poll Netlify3s/manifest30s. Proprietario conferma nuovo pacchetto funzionante19/11; letture dirette/stop Netlify verificati, intervallo30s pubblicato da reinstallare, vedi sopra. Guide docs/MONITOR_NEGOZIO.md e docs/MONITOR_DEBUG_2026-11-06.md.
 
 ## Moduli e collaudi ancora aperti
