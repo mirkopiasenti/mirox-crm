@@ -109,6 +109,14 @@ Segnalazioni 22/11. `segnalazioni.gestione_pratica` è testuale e accetta anche 
 
 Il pulsante Disattivata usa i campi esistenti `azione_eseguita`, `stato`, `data_chiusura` e `data_apertura_segnalazione`. L’UPDATE riguarda una segnalazione ancora in coda con la stessa gestione e conferma la chiusura se restituisce il suo ID. Note, riferimenti ASK e allegati sono conservati.
 
+Segnalazioni Più Sicuri 03/12. Il modulo salva `numero_contatto` a null e riusa `dettagli_segnalazione` per l’intestazione testuale `Cellulari da disattivare` seguita da un numero per riga. I dettagli riconoscono questo formato per la gestione Più Sicuri con contatto assente e leggono le altre pratiche con il formato storico.
+
+La migrazione sorgente `20261203193807_segnalazioni_piu_sicuri_webhook.sql` aggiunge il registro di consegna ed esito `segnalazioni_piu_sicuri_webhook`, con RLS attiva e quattro RPC INVOKER service-only. `segnalazioni_piu_sicuri_crea` salva la pratica e il registro nella stessa transazione con lock per `request_id`. L’indice parziale sulla prossima consegna serve alla claim per al massimo cinque lavori con `FOR UPDATE SKIP LOCKED`. Il lease protegge la registrazione di un tentativo dall’arrivo anticipato dell’esito e dai ritentativi concorrenti.
+
+`segnalazioni_piu_sicuri_esito` controlla riferimento, modalità, insieme dei cellulari e stato calcolato. Registra la risposta e aggiorna in un’unica transazione la sola pratica ancora in coda con la stessa gestione e gli stessi cellulari. Gli esiti per i numeri sono copiati nelle Note Back Office come stati normalizzati. Una prova usa una riga di registro senza FK verso una segnalazione, con `dry_run=true`. La migrazione conserva tutte le tabelle e le policy esistenti. Verifica SQL con `scripts/check-piu-sicuri-webhook-sql.cjs` e PGlite 0.5.13.
+
+Applicata e riletta il 03/12/2026 come `20261203210603`. RLS, indice e quattro RPC INVOKER service-only verificati. Il registro appena creato era vuoto e le 623 segnalazioni esistenti avevano la stessa impronta pre e post migrazione.
+
 ## Assicurazione impianti Luce e Gas — 12/11/2026
 
 Sorgente `20261112214904_vendita_energia_assicurazione_impianti.sql` creata con CLI

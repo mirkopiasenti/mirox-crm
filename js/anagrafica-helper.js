@@ -412,7 +412,7 @@
   }
 
   // Esposizione globale
-  window.AnagraficaHelper = {
+  const helper = {
     normalizeCfPiva,
     isCodiceFiscale,
     isPartitaIva,
@@ -423,4 +423,6 @@
     validaDatiMinimi,
     setupAnagraficaSection
   };
-})(window);
+  if (typeof module !== 'undefined' && module.exports) module.exports = helper;
+  else window.AnagraficaHelper = helper;
+})(typeof window === 'undefined' ? {} : window);

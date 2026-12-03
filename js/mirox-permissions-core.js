@@ -104,6 +104,7 @@
       'gestisci-disdette': ['compilatore_disdette'], 'gestisci-subentri': ['compilatore_subentri'],
       'gestisci-malpractis': ['compilatore_malpractis'],
       'apri-segnalazione-mobile': ['verifica_contratti'], // Apertura dal contratto; gestione riservata all'ACL Segnalazioni.
+      'segnalazioni-piu-sicuri': ['segnalazioni'],
       'elimina-vendita-contratto': ['verifica_contratti'],
       'upload-documento-modulo': [...new Set(Object.values(buckets).flatMap(b => b.write))],
       'gestisci-vendita-contratto': ['set_stato_verifica_manuale', 'get_codici_cliente', 'get_note_contratto', 'add_nota_contratto'].includes(body.action)

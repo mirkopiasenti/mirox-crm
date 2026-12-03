@@ -132,7 +132,17 @@ Da gestire distingue i tre percorsi e mostra la scelta nel riquadro giallo: ASK 
 
 Gestione pratica offre Angel, ASK, Interna negozio e Disattivazione Più Sicuri. Scegliendo ASK compare il tipo obbligatorio: Recesso, Comportamento Scorretto, Normalizzazione, Reclami su Fattura, Convergenza, Subentro, CS o Altro. Recesso e Comportamento Scorretto mostrano i rispettivi PDF gia disponibili. La scelta viene salvata ed e visibile nel dettaglio della segnalazione.
 
-In Da gestire, **Disattivazione Più Sicuri** ha un solo pulsante di gestione, **Disattivata**. Premilo dopo aver completato la disattivazione: il CRM registra l’azione, chiude la pratica e la rimuove dalla coda. La pratica è consultabile tra le chiuse in Riepilogo.
+In Nuova segnalazione, **Disattivazione Più Sicuri** mostra **Cellulari da disattivare** al posto di Numero Contatto e Dettagli Segnalazione. Compila almeno un cellulare (9 o 10 cifre senza spazi). **Aggiungi numero** inserisce un altro campo e **Rimuovi** elimina un campo aggiunto. I cellulari sono visibili nel dettaglio in Da gestire e in Riepilogo.
+
+In Da gestire, premi **Disattivata** dopo aver completato la disattivazione per tutti i cellulari della segnalazione. Il CRM registra l’azione, chiude la pratica e la rimuove dalla coda. La pratica è consultabile tra le chiuse in Riepilogo.
+
+### Webhook Più Sicuri per Grokbot
+
+Con l’integrazione attiva, il salvataggio di una nuova pratica Più Sicuri la mette in **Da gestire** e accoda il POST HTTPS verso il bot dedicato. L’invio parte con il cron al successivo passaggio, con un massimo di tre tentativi e lo stesso `request_id`. Il corpo contiene `event: "piu_sicuri_disattivazione_richiesta"`, `request_id` UUID, `segnalazione_id: "seg_<id>"`, `cellulari` e `dry_run: false`. Il 2xx conferma la ricezione del messaggio.
+
+Grokbot richiama `/.netlify/functions/segnalazioni-piu-sicuri-esito` con `Authorization: Bearer <token>`, `event: "piu_sicuri_disattivazione_esito"`, gli stessi identificativi e `dry_run`, uno `stato` tra `completato`, `parziale`, `errore`, e tutti i cellulari come oggetti con `numero` ed `esito`. Il CRM chiude in **Disattivata** solo se tutti risultano `disattivato` o `gia_disattivato`. Con esito parziale o errore la pratica resta in coda, con il risultato per numero nelle Note Back Office. Il pulsante manuale resta disponibile. Il CRM accetta una ripetizione dello stesso esito e conserva una chiusura manuale già registrata.
+
+Applicare la migrazione della coda prima di pubblicare le Functions. Configurare i Secret Netlify in Production con la chiave mittente del webhook dedicato e un token di ritorno distinto. Impostare `GROKBOT_PIU_SICURI_WEBHOOK_MODE=test` per il collaudo. Un Admin può inviare `{"action":"prova"}` a `/.netlify/functions/segnalazioni-piu-sicuri` con la propria sessione. Il corpo in uscita usa `dry_run: true`, due numeri sintetici e riferimento `test_<request_id>`. Lo stesso endpoint con `action: "stato_prova"` e `request_id` mostra la consegna e l’esito registrato. La prova non crea né chiude segnalazioni. Dopo il collaudo, la modalità `attivo` accoda le nuove pratiche. Lasciare la modalità vuota per sospendere gli invii.
 
 Le schede Da gestire e Riepilogo mostrano la colonna Gestione pratica dopo Cliente. Per ASK comprende anche il tipo scelto, ad esempio `ASK - Recesso`; lo storico senza tipo mostra ASK. Le altre gestioni conservano il nome e se assenti compare un trattino.
 
@@ -141,7 +151,7 @@ Le schede Da gestire e Riepilogo mostrano la colonna Gestione pratica dopo Clien
 - Rimossi tutti gli invii email delle segnalazioni, anche per le pagine precedenti rimaste aperte.
 - Nessuna assegnazione personale: colonna, dettaglio e filtri Operatore indicano chi ha aperto la segnalazione; ASK Manuale registra lo stesso autore dal login.
 - Operatore compilato dal login, senza scelta manuale. Cambia apre il popup di conferma con Logout, che riporta alla pagina di accesso.
-- CF/P.IVA e il primo dato cliente: la ricerca automatica autocompila ragione sociale e numero di contatto dei clienti gia censiti, lasciandoli modificabili. Se il cliente non esiste, si compilano manualmente; Cerca cliente consente il retry dopo errori. Le correzioni sono salvate nella segnalazione.
+- CF/P.IVA è il primo dato cliente. La ricerca automatica autocompila la ragione sociale e, nelle gestioni che lo richiedono, il numero di contatto dei clienti già censiti. I dati restano modificabili. Se il cliente è nuovo, si compilano manualmente. Cerca cliente consente di riprovare dopo un errore.
 
 ## Stack
 
@@ -342,7 +352,7 @@ Tutte le functions richiedono JWT valido, eccetto i cron Netlify, `public-prenot
 | `gestisci-verifica-automatica` | POST | authenticated; admin per collaudo/CSV/configurazione/notifiche | Stato del servizio, analisi assistita, riesame, data firma attestata, import CSV e modalità |
 | `verifica-identita-upload` (28/10) | POST multipart/JSON | JWT + permesso Upload Contratti | Legge identita, confronta anagrafica e firma ricevuta; conferma manuale tracciata |
 | `verifica-contratti-background` | POST background | HMAC con contesto dedicato + timestamp | Flusso documentale storico delle altre categorie. Commit atomico in modalità attiva, sola valutazione in collaudo e outbox email |
-| `cron-verifica-contratti` | scheduled ogni minuto | cron Netlify | Recupera collaudi e lavori del verificatore storico |
+| `cron-verifica-contratti` | scheduled ogni minuto | cron Netlify | Recupera il verificatore storico, risveglia la consegna Energia ed elabora la coda Più Sicuri |
 | `vendita-config` | GET | authenticated | Carica catalogo per il wizard contratti |
 | `gestisci-planning` | GET/POST | admin / dipendente proprietario | Configurazione, bozza, pubblicazione atomica e PDF; dipendenti limitati al proprio snapshot pubblicato, senza causali/codici/note |
 | `gestisci-disponibilita-cc` | GET | admin / permessi CC di prenotazione | Solo slot filtrati dalla presenza approvata di Matteo (regola14/11); profilo riletto, nessun documento Personale esposto; rilascio autorizzato04/11 |
@@ -359,6 +369,8 @@ Tutte le functions richiedono JWT valido, eccetto i cron Netlify, `public-prenot
 | `gestisci-controllo-fissi` | POST | **admin** | Corregge un esito Fisso inserito per errore riportando una pratica da `Attivo` o `KO` a `In Attivazione`, azzerando i campi di esito e registrando l'admin nell'audit. Il pulsante appare accanto allo stato e la pagina chiede conferma prima del ripristino |
 | `gestisci-controllo-lg` | POST | authenticated / **admin** per esiti manuali | Applica in batch gli esiti CSV rispettando i blocchi manuali; consente agli admin di impostare un esito motivato e protetto oppure di riattivare esplicitamente gli aggiornamenti CSV. `import_shared_csv` usa la sola ACL Verifica Contratti e alimenta entrambi i moduli |
 | `energia-webhook-background` | POST background | HMAC server-to-server | Invia i segnali Grokbot accodati dall’import Energia e registra gli esiti dei tentativi |
+| `segnalazioni-piu-sicuri` | POST | JWT Supabase e ACL Segnalazioni, Admin per il collaudo | Salva la pratica Più Sicuri e accoda l’invio quando attivo. Avvia e legge le prove sintetiche |
+| `segnalazioni-piu-sicuri-esito` | POST | Token Bearer del bot dedicato | Registra gli esiti per cellulare e chiude le pratiche interamente completate |
 | `gestisci-operazioni-post-vendita` | POST | authenticated / **admin** per rimborso manuale | Gestisce tutte le scritture dei rimborsi e l'esito Apri/Chiudi: `create_rimborso_manuale` richiede `ruolo='admin'`, mentre creazione/completamento ordinari e `mark_apri_chiudi_ko` sono disponibili agli account autenticati attivi |
 | `gestisci-subentri` | GET / POST JSON o multipart | authenticated | Due ricerche CRM, bozze idempotenti per operatore, upload PDF/JPEG/PNG (4 MiB/file), verifica allegati, generazione PDF multipagina, storico globale, duplicazione dati e signed URL di 5 minuti per PDF e allegati |
 | `gestisci-malpractis` | GET / POST | permesso compilatore_malpractis | Cerca anagrafiche, genera e archivia PDF ASK, elenca lo storico, Visualizza PDF e Duplica dati; signed URL private300s, nessun invio |
@@ -960,6 +972,11 @@ Dettagli e regole complete in [`AGENTS.md`](AGENTS.md); [`CLAUDE.md`](CLAUDE.md)
 | `GROKBOT_ENERGIA_WEBHOOK_URL` | per il webhook Energia | URL HTTPS del destinatario. Secret solo in Production |
 | `GROKBOT_ENERGIA_WEBHOOK_KEY` | per il webhook Energia | Segreto Bearer. Secret solo in Production |
 | `GROKBOT_ENERGIA_WEBHOOK_ENABLED` | per il webhook Energia | Secret solo in Production. `true` abilita invio da import e prova Admin. Default `false` |
+| `GROKBOT_PIU_SICURI_WEBHOOK_MODE` | per il webhook Più Sicuri | Production. `test` invia solo prove, `attivo` anche le nuove pratiche. Default spento |
+| `GROKBOT_PIU_SICURI_WEBHOOK_URL` | per il webhook Più Sicuri | URL HTTPS dedicato. Secret solo in Production |
+| `GROKBOT_PIU_SICURI_WEBHOOK_KEY` | per il webhook Più Sicuri | Chiave mittente di Grokbot. Secret solo in Production |
+| `GROKBOT_PIU_SICURI_WEBHOOK_KEY_HEADER` | opzionale | Header della chiave mittente. Default `Authorization` con Bearer. Un header `X-…` usa il valore diretto |
+| `GROKBOT_PIU_SICURI_CALLBACK_TOKEN` | per il webhook Più Sicuri | Token Bearer di ritorno, distinto dalla chiave mittente. Secret solo in Production |
 | `MIROX_DEPLOY_ENV` | sì nello staging | `staging`; su `main` il default e' `production` |
 | `MIROX_PUBLIC_SUPABASE_URL` | sì nello staging | URL pubblico del progetto Supabase staging, generato in `dist/js/config.js` |
 | `MIROX_PUBLIC_SUPABASE_ANON_KEY` | sì nello staging | Publishable/anon key staging; service role e secret key vengono rifiutate |
@@ -1182,7 +1199,7 @@ su `main` dopo il merge. I deploy production restano attivi.
 
 ## Schedulazioni
 
-- `cron-verifica-contratti`: ogni **minuto**, primo turno **21:00 Europe/Rome** quotidiano, riesame dei sospesi e recupero notifiche. Il verificatore storico in modalità `collaudo` elabora soltanto prove richieste esplicitamente su singoli contratti. Lo stesso tick risveglia il worker webhook Energia quando una consegna è imminente, indipendentemente dalla modalità del verificatore storico.
+- `cron-verifica-contratti` gira ogni **minuto**, con primo turno quotidiano del verificatore storico alle **21:00 Europe/Rome**. Rivede i sospesi e recupera le notifiche. In modalità `collaudo` il verificatore storico elabora soltanto prove richieste esplicitamente su singoli contratti. Il cron risveglia il worker webhook Energia quando una consegna è imminente e inoltra gli invii dovuti Più Sicuri. I webhook hanno configurazioni proprie.
 
 - **Backup Aruba attivo**: timer systemd sul VPS ogni ora al minuto 17 UTC; controllo completo sorgenti/byte archiviati alle 03:17 UTC. Monitor Healthchecks: periodo 1 ora, tolleranza 1 ora, avvisi email per errori e assenza; entrambe le condizioni collaudate. Nessuna env var o schedule Netlify aggiunta. Vedi [`docs/BACKUP_RIPRISTINO.md`](docs/BACKUP_RIPRISTINO.md).
 - **Verifiche backup**: timer VPS giornaliero 06:47 UTC; controllo checkpoint/lifecycle e restore DB isolato una volta per trimestre. Monitor separato 24h/tolleranza 12h. Prima prova: 100 tabelle/51.313 righe identiche. Progetto Supabase per collaudo CRM completo rinviato dall'utente; nessun nuovo costo. Copia TAR cifrata sul Mac verificata senza rete: 6.585 file/1,16 GB. Custodia su supporto scollegato da completare.

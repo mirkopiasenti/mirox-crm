@@ -2,6 +2,7 @@
 const { getAdminClient } = require('./_lib/require-auth');
 const Worker = require('./_lib/verifica-worker');
 const EnergiaWebhook = require('./_lib/energia-webhook');
+const PiuSicuriWebhook = require('./_lib/piu-sicuri-webhook');
 const { checked } = require('./_lib/verifica-documenti');
 const schedule = '* * * * *';
 async function verificaCron(db, deps) {
@@ -35,7 +36,8 @@ async function handler(event = {}, deps = {}) {
   const db = deps.db || getAdminClient();
   const [result] = await Promise.all([
     verificaCron(db, deps),
-    EnergiaWebhook.recover(db, deps.energiaWebhook)
+    EnergiaWebhook.recover(db, deps.energiaWebhook),
+    PiuSicuriWebhook.recover(db, deps.piuSicuriWebhook)
   ]);
   return result;
 }

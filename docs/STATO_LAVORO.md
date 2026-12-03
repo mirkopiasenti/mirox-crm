@@ -1,6 +1,13 @@
 # Stato del lavoro — Mirox CRM
 
-Aggiornato:2026-12-02. Promemoria di ripresa; non autorizza push, attivazioni o ripresa di attività sospese. Dettagli tecnici in AGENTS/README/databaseREADME e nelle guide citate.
+Aggiornato:2026-12-03. Promemoria di ripresa; non autorizza push, attivazioni o ripresa di attività sospese. Dettagli tecnici in AGENTS/README/databaseREADME e nelle guide citate.
+
+## Segnalazioni, cellulari e webhook Più Sicuri —03/12, pronto in locale
+
+- Nuova segnalazione Più Sicuri sostituisce Numero Contatto e Dettagli Segnalazione con uno o più cellulari (9 o 10 cifre), con aggiunta e rimozione dei campi. I dettagli Da gestire e Riepilogo mostrano i numeri salvati. Disattivata chiude tutta la pratica. Riusati i campi esistenti, con lettura compatibile dello storico.
+- Grokbot ha confermato webhook dedicato, deduplica per request ID, callback Bearer e prova a vuoto. Preparati i due endpoint e la migrazione `20261203193807_segnalazioni_piu_sicuri_webhook.sql`. Accodamento atomico delle nuove pratiche quando attivo, retry nel cron esistente, chiusura solo con esito favorevole per tutti i cellulari originali. Esito parziale o errore visibile nelle Note Back Office. Prova separata, modalità iniziale spenta.
+- Build e 929/929 test verdi in copia isolata, otto test con porte locali eseguiti separatamente. SQL PGlite 0.5.13 verde su permessi, prove, ripetizioni, chiusura manuale e storico. Aggiornati README, AGENTS e databaseREADME.
+- Grokbot ha creato il webhook dedicato, confermato POST HTTPS con chiave mittente Bearer e salvato il token di ritorno. I quattro Secret per URL, modalità `test` e credenziali sono solo Production, ambiti Builds/Functions/Runtime. Proprietario ha richiesto il rilascio e la prova a vuoto. Migrazione applicata e riletta come `20261203210603`, registro vuoto e 623 segnalazioni identiche per impronta. Attesi pubblicazione e collaudo.
 
 ## Magis multisito nel Compilatore PDF Energy —02/12, pubblicato
 

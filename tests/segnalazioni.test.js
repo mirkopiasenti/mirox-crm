@@ -3,6 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
+const { randomUUID } = require('node:crypto');
 const { Element } = require('./permissions-dom-helper');
 const page = fs.readFileSync(require.resolve('../moduli/segnalazioni.html'), 'utf8');
 const source = [...page.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(m => m[1]).find(s => s.includes("const BUCKET='segnalazioni-files'"));
@@ -10,7 +11,7 @@ const CF = 'RSSMRA80A01H501U', PIVA = '01114601006';
 const tick = () => new Promise(resolve => setImmediate(resolve));
 function deferred() { let resolve; const promise = new Promise(r => { resolve = r; }); return { promise, resolve }; }
 function fixture({ profile = { id: 'synthetic', nome: 'Vincenzo', attivo: true }, lookup, confirmation = false, logoutError = null, records = [], storageList, updateResult, uploadResult, locationSearch = '', omitFromList = false } = {}) {
-  const nodes = {}, calls = [], timers = new Map(); let timerId = 0;
+  const nodes = {}, calls = [], timers = new Map(); let timerId = 0, focused;
   for (const m of page.matchAll(/\bid="([\w-]+)"/g)) {
     const n = nodes[m[1]] = new Element('div'); n.style = {}; n.innerHTML = ''; n.remove = () => {}; n.appendChild = node => n.append(node);
   }
@@ -39,11 +40,29 @@ function fixture({ profile = { id: 'synthetic', nome: 'Vincenzo', attivo: true }
     }; return q;
   }, storage: { from(bucket) { return { list: async path => { calls.push({bucket,path}); return storageList?storageList(path):{ data: [] }; } }; } } };
   const tabs={richiesta:new Element('button'),gestione:new Element('button'),riepilogo:new Element('button')};
-  const document = { getElementById: id => nodes[id], querySelector: selector => tabs[selector.match(/data-tab="([^"]+)"/)?.[1]]||null, querySelectorAll: () => [], addEventListener() {}, createElement() { const n = new Element(); n.remove = () => {}; return n; } };
-  nodes.formNuova.reportValidity = () => ['ragioneSociale', 'tel', 'cf', 'dettagli', 'gestionePratica'].every(id => nodes[id].value);
-  nodes.formNuova.reset = () => { nodes.formNuova.emit('reset'); ['ragioneSociale', 'tel', 'cf', 'dettagli', 'gestionePratica'].forEach(id => { nodes[id].value = ''; }); nodes.operatore.value = nodes.operatore.defaultValue; };
+  const document = { getElementById: id => nodes[id], querySelector: selector => tabs[selector.match(/data-tab="([^"]+)"/)?.[1]]||null, querySelectorAll: () => [], addEventListener() {}, createElement(tag) {
+    const n = new Element(tag);
+    n.remove = () => { n.parent.children = n.parent.children.filter(child => child !== n); };
+    n.focus = () => { focused = n; };
+    return n;
+  } };
+  nodes.primoCellularePiuSicuri = document.createElement('input');
+  nodes.primoCellularePiuSicuri.pattern = page.match(/id="primoCellularePiuSicuri"[^>]+pattern="([^"]+)"/)[1];
+  nodes.cellulariPiuSicuri.hidden = nodes.cellulariPiuSicuri.disabled = true;
+  nodes.cellulariPiuSicuri.append(nodes.primoCellularePiuSicuri, nodes.altriCellulariPiuSicuri);
+  nodes.aggiungiCellularePiuSicuri.focus = () => { focused = nodes.aggiungiCellularePiuSicuri; };
+  const campiNuova = ['ragioneSociale', 'tel', 'cf', 'dettagli', 'gestionePratica'];
+  nodes.formNuova.reportValidity = () => campiNuova.every(id => nodes[id].disabled || nodes[id].value) &&
+    (nodes.cellulariPiuSicuri.disabled || nodes.cellulariPiuSicuri.querySelectorAll('input')
+      .every(input => new RegExp(`^(?:${input.pattern})$`).test(input.value)));
+  nodes.formNuova.reset = () => { nodes.formNuova.emit('reset'); [...campiNuova, 'primoCellularePiuSicuri'].forEach(id => { nodes[id].value = ''; }); nodes.operatore.value = nodes.operatore.defaultValue; };
   const window = { db, MiroxStorageUpload:{async upload(options){calls.push({upload:options});if(uploadResult)return uploadResult(options);}}, location: { href: '', search: locationSearch }, MiroxUI: { async confirm(msg, opts) { calls.push({ confirm: msg, opts }); return confirmation; } } };
-  const context = vm.createContext({ window, document, Auth: auth, console, URLSearchParams, setTimeout: fn => { timers.set(++timerId, fn); return timerId; }, clearTimeout: id => timers.delete(id) });
+  window.MiroxApi = { async fetch(url, request) {
+    const body = JSON.parse(request.body);
+    calls.push({ api: url, body });
+    return { ok: true, json: async () => ({ id: 999 }) };
+  } };
+  const context = vm.createContext({ window, document, Auth: auth, console, URLSearchParams, crypto: { randomUUID }, setTimeout: fn => { timers.set(++timerId, fn); return timerId; }, clearTimeout: id => timers.delete(id) });
   vm.runInContext(fs.readFileSync(require.resolve('../js/mirox-safe.js'), 'utf8'), context);
   context.MiroxSafe = window.MiroxSafe;
   vm.runInContext(fs.readFileSync(require.resolve('../js/anagrafica-helper.js'), 'utf8'), context);
@@ -51,7 +70,7 @@ function fixture({ profile = { id: 'synthetic', nome: 'Vincenzo', attivo: true }
   const run = code => vm.runInContext(code, context);
   const input = async (id, value) => { nodes[id].value = value; await nodes[id].emit('input'); };
   const submit = async () => { await nodes.formNuova.handlers.submit[0]({ target: nodes.formNuova, preventDefault() {} }); };
-  return { nodes, context, calls, run, input, submit, timers, tabs, ready: () => run('authReady') };
+  return { nodes, context, calls, run, input, submit, timers, tabs, focused: () => focused, ready: () => run('authReady') };
 }
 
 test('Segnalazioni: CF/PIVA precede gli altri dati, operatore non selezionabile, nessuna urgenza o Escalation nella UI', () => {
@@ -214,11 +233,87 @@ test('Nuova Segnalazione: scelte gestione e tipi ASK esatti, sottotipo richiesto
   assert.equal(f.nodes.tipoAskNuovaSection.style.display,'none');assert.equal(f.nodes.moduliSection.style.display,'none');
 });
 test('Nuova Segnalazione: ASK salva il tipo, impedisce tipi mancanti/estranei e fuori ASK salva null', async () => {
-  for(const [gestione,tipo,expected] of [['ASK','Recesso',true],['ASK','',false],['ASK','Guasti',false],['159','',false],['Angel','Recesso',true],['Interna negozio','',true],['Disattivazione Più Sicuri','Recesso',true]]){
+  for(const [gestione,tipo,expected] of [['ASK','Recesso',true],['ASK','',false],['ASK','Guasti',false],['159','',false],['Angel','Recesso',true],['Interna negozio','',true]]){
     const f=fixture();await f.ready();await f.input('cf',CF);await f.context.cercaCliente();
-    f.nodes.gestionePratica.value=gestione;f.nodes.tipoAskNuova.value=tipo;f.nodes.dettagli.value='Richiesta sintetica';
+    f.nodes.gestionePratica.value=gestione;f.context.cambiaGestionePratica();
+    f.nodes.tipoAskNuova.value=tipo;f.nodes.dettagli.value='Richiesta sintetica';f.nodes.primoCellularePiuSicuri.value='3331234567';
     await f.submit();const insert=f.calls.find(c=>c.insert)?.insert;assert.equal(!!insert,expected,gestione+'/'+tipo);
     if(insert){assert.equal(insert.gestione_pratica,gestione);assert.equal(insert.tipo_ask,gestione==='ASK'?tipo:null);}
+  }
+});
+test('Più Sicuri: cellulari aggiungibili e rimovibili, validazione, salvataggio e rilettura nei due dettagli', async () => {
+  const gestione = 'Disattivazione Più Sicuri';
+  const storico = { id: 2, gestione_pratica: gestione, stato: 'Da gestire', numero_contatto: '3331111100', dettagli_segnalazione: 'Richiesta precedente' };
+  const records = [storico];
+  let failed = false;
+  const f = fixture({ records, uploadResult: ({file})=>{
+    if(file.name==='secondo.pdf'&&!failed){failed=true;throw new Error('Offline');}
+  } });
+  await f.ready();
+  f.nodes.gestionePratica.value = gestione;
+  f.context.cambiaGestionePratica();
+  for (const id of ['contattoSection', 'dettagliSection']) assert.equal(f.nodes[id].hidden, true);
+  for (const id of ['tel', 'dettagli']) assert.equal(f.nodes[id].disabled, true);
+  assert.equal(f.nodes.cellulariPiuSicuri.hidden, false);
+  assert.equal(f.nodes.cellulariPiuSicuri.disabled, false);
+  await f.input('cf', CF); await f.context.cercaCliente();
+  assert.equal(f.nodes.primoCellularePiuSicuri.value, '');
+  await f.submit();
+  assert.equal(f.calls.filter(c=>c.api||c.insert).length, 0);
+
+  f.nodes.primoCellularePiuSicuri.value = '3331111101';
+  for (let i=0; i<4; i++) await f.nodes.aggiungiCellularePiuSicuri.click();
+  const extra = f.nodes.altriCellulariPiuSicuri;
+  const [secondo, terzo, quarto, quinto] = extra.querySelectorAll('input');
+  assert.equal(f.focused(), quinto);
+  secondo.value = '3331111102'; terzo.value = '3331111103'; quarto.value = '334444444'; quinto.value = '333 1111105';
+  await f.submit();
+  assert.equal(f.calls.filter(c=>c.api||c.insert).length, 0);
+  await extra.children.at(-1).querySelector('button').click();
+  assert.equal(f.focused(), f.nodes.aggiungiCellularePiuSicuri);
+
+  f.nodes.gestionePratica.value = 'Angel';
+  f.context.cambiaGestionePratica();
+  for (const id of ['contattoSection', 'dettagliSection']) assert.equal(f.nodes[id].hidden, false);
+  for (const id of ['tel', 'dettagli']) assert.equal(f.nodes[id].disabled, false);
+  assert.equal(f.nodes.cellulariPiuSicuri.disabled, true);
+  f.nodes.dettagli.value = 'Bozza precedente';
+  f.nodes.gestionePratica.value = gestione;
+  f.context.cambiaGestionePratica();
+  f.nodes.fileInput.files=[{name:'primo.pdf',size:10},{name:'secondo.pdf',size:11}];
+  await f.nodes.fileInput.emit('change');
+  await f.submit();
+  await f.submit();
+
+  const invii = f.calls.filter(c=>c.api);
+  assert.equal(invii.length, 2);
+  assert.equal(invii[0].api, '/.netlify/functions/segnalazioni-piu-sicuri');
+  assert.deepEqual(invii[0].body, invii[1].body);
+  assert.equal(f.calls.filter(c=>c.insert).length, 0);
+  assert.deepEqual(f.calls.filter(c=>c.upload).map(c=>c.upload.file.name), ['primo.pdf','secondo.pdf','secondo.pdf']);
+  const numeri = '3331111101\n3331111102\n3331111103\n334444444';
+  assert.deepEqual(invii[0].body.cellulari, numeri.split('\n'));
+  assert.equal(invii[0].body.numero_contatto, undefined);
+  assert.equal(invii[0].body.dettagli_segnalazione, undefined);
+  assert.equal(extra.children.length, 0);
+  assert.equal(f.nodes.primoCellularePiuSicuri.value, '');
+  assert.equal(f.nodes.cellulariPiuSicuri.hidden, true);
+  records.push({ id: 999, stato: 'Da gestire', gestione_pratica: gestione, note_back_office: 'Esito Grokbot\n334444444 — Da gestire',
+    dettagli_segnalazione: 'Cellulari da disattivare\n'+numeri });
+  await f.context.loadGest();
+  await f.context.openGest(999); await f.context.salvaGest();
+  await f.context.loadRiep(); await f.context.openRiep(999);
+  for (const id of ['modalGestBody', 'modalRiepBody']) {
+    assert.ok(f.nodes[id].innerHTML.includes(numeri));
+    assert.match(f.nodes[id].innerHTML, /Esito Grokbot/);
+    assert.doesNotMatch(f.nodes[id].innerHTML, /info-field-label">Numero<|section-divider">Dettagli|3331234567|Bozza precedente/);
+  }
+  assert.equal(records.find(r=>r.id===999).stato, 'Chiuso');
+  await f.context.openGest(2); await f.context.salvaGest();
+  await f.context.loadRiep(); await f.context.openRiep(2);
+  for (const id of ['modalGestBody', 'modalRiepBody']) {
+    assert.match(f.nodes[id].innerHTML, /3331111100/);
+    assert.match(f.nodes[id].innerHTML, /Richiesta precedente/);
   }
 });
 test('Moduli ASK: Recesso e Comportamento Scorretto riusano le cartelle precedenti; gli altri non scaricano elenchi', async () => {

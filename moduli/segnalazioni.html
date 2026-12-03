@@ -113,6 +113,8 @@
  .field-action{display:flex;align-items:center;gap:8px;}
  .field-action .form-control{flex:1;min-width:0;}
  .field-action .btn{flex-shrink:0;}
+ .cellulari-piu-sicuri{border:0;min-width:0;}
+ .cellulari-piu-sicuri .field-action,.cellulari-piu-sicuri .aggiungi-numero{margin-top:8px;}
 
  .file-drop{border:2px dashed var(--border);border-radius:var(--radius);padding:24px;text-align:center;cursor:pointer;transition:var(--transition);background:var(--bg);}
  .file-drop:hover{border-color:var(--primary);background:var(--primary-bg);}
@@ -155,6 +157,7 @@
  .info-field-value{font-size:14px;font-weight:500;color:var(--text);}
  .section-divider{font-size:14px;font-weight:600;color:var(--text);margin:20px 0 12px;padding-bottom:8px;border-bottom:1px solid var(--border-light);}
  .detail-block{background:var(--bg);padding:14px 16px;border-radius:var(--radius);margin-bottom:16px;font-size:13px;line-height:1.6;color:var(--text-secondary);}
+ .cellulari-registrati{white-space:pre-line;}
  .action-section{background:var(--primary-bg);border:1px solid #ffe0b2;border-radius:var(--radius);padding:20px;margin-top:16px;}
  .gestione-scelta{font-size:18px;font-weight:700;color:var(--text);margin-bottom:16px;}
  .action-title{font-size:14px;font-weight:600;margin-bottom:14px;color:var(--primary-dark);}
@@ -221,8 +224,15 @@
 <div class="form-group" id="tipoAskNuovaSection" style="display:none;"><label class="form-label" for="tipoAskNuova">Tipo ASK</label><select class="form-control" id="tipoAskNuova" disabled onchange="toggleModuli()"><option value="">Seleziona</option><option>Recesso</option><option>Comportamento Scorretto</option><option>Normalizzazione</option><option>Reclami su Fattura</option><option>Convergenza</option><option>Subentro</option><option>CS</option><option>Altro</option></select></div>
 <div id="moduliSection" style="display:none;margin-bottom:16px;"><div class="form-label" id="moduliTitle">Moduli</div><div id="moduliList" class="detail-block" style="margin-top:6px;">Caricamento...</div></div>
 <div class="form-group"><label class="form-label" for="cf">Codice Fiscale / P.IVA</label><div class="field-action"><input class="form-control" id="cf" maxlength="16" required autocomplete="off" style="text-transform:uppercase" aria-describedby="clienteStatus"><button type="button" class="btn btn-secondary" onclick="cercaCliente()">Cerca cliente</button></div><div class="form-hint">Inserisci il CF (16 caratteri) o la P.IVA (11 cifre) per cercare il cliente.</div><div class="form-hint" id="clienteStatus" role="status" aria-live="polite"></div></div>
-<div class="form-row"><div class="form-group"><label class="form-label" for="ragioneSociale">Ragione Sociale</label><input class="form-control" id="ragioneSociale" required></div><div class="form-group"><label class="form-label" for="tel">Numero Contatto</label><input class="form-control" id="tel" type="tel" pattern="[0-9]{9,10}" required><div class="form-hint">9 o 10 cifre senza spazi</div></div></div>
-<div class="form-group"><label class="form-label">Dettagli Segnalazione</label><textarea class="form-control" id="dettagli" rows="4" placeholder="Descrivi la segnalazione..." required></textarea></div>
+<div class="form-row"><div class="form-group"><label class="form-label" for="ragioneSociale">Ragione Sociale</label><input class="form-control" id="ragioneSociale" required></div><div class="form-group" id="contattoSection"><label class="form-label" for="tel">Numero Contatto</label><input class="form-control" id="tel" type="tel" pattern="[0-9]{9,10}" required><div class="form-hint">9 o 10 cifre senza spazi</div></div></div>
+<div class="form-group" id="dettagliSection"><label class="form-label" for="dettagli">Dettagli Segnalazione</label><textarea class="form-control" id="dettagli" rows="4" placeholder="Descrivi la segnalazione..." required></textarea></div>
+<fieldset class="form-group cellulari-piu-sicuri" id="cellulariPiuSicuri" hidden disabled>
+  <legend class="form-label">Cellulari da disattivare</legend>
+  <input class="form-control" id="primoCellularePiuSicuri" type="tel" inputmode="numeric" pattern="[0-9]{9,10}" aria-label="Primo cellulare da disattivare" aria-describedby="cellulariHint" required>
+  <div id="altriCellulariPiuSicuri"></div>
+  <div class="form-hint" id="cellulariHint">9 o 10 cifre senza spazi per ogni numero</div>
+  <button type="button" class="btn btn-secondary aggiungi-numero" id="aggiungiCellularePiuSicuri">Aggiungi numero</button>
+</fieldset>
 <div class="form-group"><label class="form-label">Allegati</label><div class="file-drop" onclick="document.getElementById('fileInput').click()"><input type="file" id="fileInput" multiple accept=".pdf,.jpg,.jpeg,.png,.gif,.webp,.bmp,.tif,.tiff,.heic,.heif,.avif"><div class="file-drop-icon">↑</div><div class="file-drop-text">Clicca per allegare file</div><div class="file-drop-hint">PDF e immagini JPG, PNG, GIF, WEBP, BMP, TIFF, HEIC e AVIF. Massimo 20 MB per file.</div></div><div id="fileList"></div></div>
 <div style="text-align:right;margin-top:8px;"><button type="submit" id="inviaSegnalazione" class="btn btn-primary btn-lg" disabled>Invia Segnalazione</button></div>
 </form>
@@ -285,20 +295,31 @@ function setCnt(id,v){const el=document.getElementById(id);el.textContent=v;el.c
 
 const ALLEGATI_EXT=new Set(['.pdf','.jpg','.jpeg','.png','.gif','.webp','.bmp','.tif','.tiff','.heic','.heif','.avif']);
 function allegatoExt(name){const m=String(name||'').toLowerCase().match(/\.[a-z0-9]+$/);return m?m[0]:'';}
-async function uploadFiles(segId,files){for(const f of files){if(!ALLEGATI_EXT.has(allegatoExt(f.name)))throw new Error(`Formato non supportato per "${f.name}". Usa PDF o un'immagine nei formati indicati.`);await window.MiroxStorageUpload.upload({file:f,bucket:BUCKET,path:`segnalazione_${segId}/${f.name}`});}}
+async function uploadFiles(segId,files,giaCaricati){
+ for(const f of files){
+  if(giaCaricati?.has(f))continue;
+  if(!ALLEGATI_EXT.has(allegatoExt(f.name)))throw new Error(`Formato non supportato per "${f.name}". Usa PDF o un'immagine nei formati indicati.`);
+  await window.MiroxStorageUpload.upload({file:f,bucket:BUCKET,path:`segnalazione_${segId}/${f.name}`});
+  giaCaricati?.add(f);
+ }
+}
 async function listFiles(segId){const{data}=await sb.storage.from(BUCKET).list(`segnalazione_${segId}`);return(data||[]).filter(f=>f.name&&f.name!=='.emptyFolderPlaceholder'&&!f.name.startsWith('.')&&f.metadata);}
 function fileLink(path,name){return`<button type="button" class="js-storage-file" data-storage-path="${esc(path)}" style="display:inline-block;padding:4px 10px;background:var(--bg);border-radius:6px;margin:3px;color:var(--text);font-size:12px;border:1px solid var(--border);cursor:pointer;">${esc(name)}</button>`;}
 function driveLink(raw){const url=MiroxSafe.safeUrl(raw,{allowRelative:false});return url?`<div style="margin-top:8px;"><a href="${esc(url)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Drive (legacy)</a></div>`:'';}
 document.addEventListener('click',e=>{const btn=e.target.closest('.js-storage-file');if(!btn)return;MiroxStorage.openAttachment(BUCKET,btn.dataset.storagePath);});
 const GESTIONE_PIU_SICURI='Disattivazione Più Sicuri';
+const CELLULARI_PIU_SICURI='Cellulari da disattivare';
 const GESTIONI_PRATICA=['Angel','ASK','Interna negozio',GESTIONE_PIU_SICURI];
 const TIPI_ASK_NUOVA=['Recesso','Comportamento Scorretto','Normalizzazione','Reclami su Fattura','Convergenza','Subentro','CS','Altro'];
 let moduliVersione=0;
+let invioPiuSicuri=null;
 function cambiaGestionePratica(){
- const ask=document.getElementById('gestionePratica').value==='ASK',tipo=document.getElementById('tipoAskNuova');
+ const gestione=document.getElementById('gestionePratica').value;
+ const ask=gestione==='ASK',tipo=document.getElementById('tipoAskNuova');
  document.getElementById('tipoAskNuovaSection').style.display=ask?'block':'none';
  tipo.disabled=!ask;tipo.required=ask;
  if(!ask)tipo.value='';
+ mostraCampiPiuSicuri(gestione===GESTIONE_PIU_SICURI);
  toggleModuli();
 }
 function resetGestionePratica(){
@@ -306,8 +327,34 @@ function resetGestionePratica(){
  document.getElementById('tipoAskNuova').disabled=true;
  document.getElementById('tipoAskNuova').required=false;
  document.getElementById('tipoAskNuovaSection').style.display='none';
+ mostraCampiPiuSicuri(false);
+ document.getElementById('altriCellulariPiuSicuri').replaceChildren();
+ invioPiuSicuri=null;
  moduliVersione++;document.getElementById('moduliSection').style.display='none';document.getElementById('moduliList').textContent='';
 }
+function mostraCampiPiuSicuri(attiva){
+ document.getElementById('contattoSection').hidden=attiva;
+ document.getElementById('dettagliSection').hidden=attiva;
+ document.getElementById('tel').disabled=attiva;
+ document.getElementById('dettagli').disabled=attiva;
+ const gruppo=document.getElementById('cellulariPiuSicuri');
+ gruppo.hidden=!attiva;gruppo.disabled=!attiva;
+}
+const aggiungiCellularePiuSicuri=document.getElementById('aggiungiCellularePiuSicuri');
+aggiungiCellularePiuSicuri.addEventListener('click',()=>{
+ const riga=document.createElement('div');riga.className='field-action';
+ const input=document.createElement('input');
+ input.className='form-control';input.type='tel';input.inputMode='numeric';
+ input.pattern=document.getElementById('primoCellularePiuSicuri').pattern;input.required=true;
+ input.setAttribute('aria-label','Altro cellulare da disattivare');
+ input.setAttribute('aria-describedby','cellulariHint');
+ const rimuovi=document.createElement('button');
+ rimuovi.type='button';rimuovi.className='btn btn-secondary';rimuovi.textContent='Rimuovi';
+ rimuovi.addEventListener('click',()=>{riga.remove();aggiungiCellularePiuSicuri.focus();});
+ riga.append(input,rimuovi);
+ document.getElementById('altriCellulariPiuSicuri').append(riga);
+ input.focus();
+});
 function toggleModuli(){
  const versione=++moduliVersione,gestione=document.getElementById('gestionePratica').value,tipo=document.getElementById('tipoAskNuova').value;
  const cartella=gestione==='ASK'?(tipo==='Recesso'?'disdetta':tipo==='Comportamento Scorretto'?'comportamento-scorretto':null):null;
@@ -419,8 +466,8 @@ function cercaCliente(){
    if(res.found){
     const valori={ragioneSociale:res.data.ragione_sociale||'',tel:res.data.cellulare||''};
     Object.keys(valori).forEach(id=>{if(revisioni[id]===revisioniCliente[id])document.getElementById(id).value=valori[id];});
-    clienteStatus('Cliente trovato. Ragione sociale e numero di contatto sono modificabili.');
-   }else clienteStatus('Cliente non presente in anagrafica. Compila ragione sociale e numero di contatto.');
+    clienteStatus('Cliente trovato. Puoi modificare i dati compilati.');
+   }else clienteStatus('Cliente non presente in anagrafica. Compila i dati richiesti.');
    clienteLookup.stato='done';return true;
   }catch(e){
    if(attuale()){clienteLookup.stato='error';clienteStatus('Ricerca non riuscita. Premi Cerca cliente per riprovare.',true);}
@@ -439,6 +486,19 @@ document.getElementById('cf').addEventListener('blur',()=>{if(validaCfPiva(cfAtt
 ['ragioneSociale','tel'].forEach(id=>document.getElementById(id).addEventListener('input',()=>{revisioniCliente[id]++;}));
 document.getElementById('formNuova').addEventListener('reset',()=>{invalidaCliente();resetGestionePratica();});
 
+async function salvaPiuSicuri(rec){
+ const cellulari=Array.from(document.getElementById('cellulariPiuSicuri').querySelectorAll('input'),input=>input.value);
+ invioPiuSicuri ||= {id:crypto.randomUUID(), allegati:new Set()};
+ const risposta=await window.MiroxApi.fetch('/.netlify/functions/segnalazioni-piu-sicuri',{
+  method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({action:'crea',request_id:invioPiuSicuri.id,cellulari,
+   codice_fiscale_piva:rec.codice_fiscale_piva,ragione_sociale:rec.ragione_sociale})
+ });
+ const data=await risposta.json();
+ if(!risposta.ok||!Number.isInteger(data.id))throw new Error(data.error||'Salvataggio Più Sicuri non riuscito.');
+ return data;
+}
+
 document.getElementById('formNuova').addEventListener('submit',async e=>{
  e.preventDefault();if(invioInCorso||cambioUtenzaInCorso)return;
  invioInCorso=true;document.getElementById('inviaSegnalazione').disabled=true;
@@ -455,11 +515,17 @@ document.getElementById('formNuova').addEventListener('submit',async e=>{
   if(!GESTIONI_PRATICA.includes(gestione)){toast('Seleziona una gestione pratica valida.','warning');return;}
   if(gestione==='ASK'&&!TIPI_ASK_NUOVA.includes(tipoAsk)){toast('Seleziona il tipo ASK.','warning');return;}
   if(!e.target.reportValidity())return;
+  const piuSicuri=gestione===GESTIONE_PIU_SICURI;
   showLoad('Creazione segnalazione...');
   const rec={stato:'Da gestire',operatore,ragione_sociale:document.getElementById('ragioneSociale').value.trim(),codice_fiscale_piva:cfVal,numero_contatto:document.getElementById('tel').value.trim(),gestione_pratica:gestione,tipo_ask:tipoAsk,dettagli_segnalazione:document.getElementById('dettagli').value.trim()};
-  const{data,error}=await sb.from('segnalazioni').insert(rec).select().single();
-  if(error)throw error;
-  if(selectedFiles.length){showLoad('Upload file...');await uploadFiles(data.id,selectedFiles);}
+  let data;
+  if(piuSicuri)data=await salvaPiuSicuri(rec);
+  else{
+   const risultato=await sb.from('segnalazioni').insert(rec).select().single();
+   if(risultato.error)throw risultato.error;
+   data=risultato.data;
+  }
+  if(selectedFiles.length){showLoad('Upload file...');await uploadFiles(data.id,selectedFiles,piuSicuri?invioPiuSicuri.allegati:undefined);}
   showOk('Segnalazione #'+data.id+' creata');selectedFiles=[];e.target.reset();mostraOperatore(profilo);renderFiles();updateCounters();
  }catch(err){showErr(err.message);}
  finally{invioInCorso=false;document.getElementById('inviaSegnalazione').disabled=!String(Auth.getProfilo()?.nome||'').trim();}
@@ -479,6 +545,17 @@ function percorsoGestione(r){
  const gestione=String(r.gestione_pratica||'').trim().toUpperCase();
  if(gestione===GESTIONE_PIU_SICURI.toUpperCase())return 'piu-sicuri';
  return gestione==='ASK'?'ask':gestione==='ANGEL'?'angel':gestione==='INTERNA NEGOZIO'?'interna':'legacy';
+}
+function presentaDettagli(r,titolo){
+ const dettagli=r.dettagli_segnalazione||'';
+ const prefisso=CELLULARI_PIU_SICURI+'\n';
+ if(percorsoGestione(r)==='piu-sicuri'&&!r.numero_contatto&&dettagli.startsWith(prefisso)){
+  return {contatto:'',blocco:`<div class="section-divider">${CELLULARI_PIU_SICURI}</div><div class="detail-block cellulari-registrati">${esc(dettagli.slice(prefisso.length))}</div>`};
+ }
+ return {
+  contatto:`<div class="info-field"><div class="info-field-label">Numero</div><div class="info-field-value">${esc(r.numero_contatto||'-')}</div></div>`,
+  blocco:`<div class="section-divider">${titolo}</div><div class="detail-block">${esc(dettagli||'-')}</div>`
+ };
 }
 function gestioneInEvidenza(r){
  return percorsoGestione(r)==='interna'?'Gestione negozio':gestionePraticaTesto(r);
@@ -503,7 +580,10 @@ async function openGest(id){
  const safeId=safeSegId(id),files=await listFiles(id);
  if(versione!==gestioneVersione||editingId!==id)return;
  const fHtml=files.length?files.map(f=>fileLink(`segnalazione_${safeId}/${f.name}`,f.name)).join(''):'<span style="color:var(--text-light);font-size:13px;">Nessun file</span>';
- document.getElementById('modalGestBody').innerHTML=`<div class="section-divider">Informazioni Cliente</div><div class="info-grid"><div class="info-field"><div class="info-field-label">Operatore</div><div class="info-field-value">${esc(r.operatore||'-')}</div></div><div class="info-field"><div class="info-field-label">Ragione Sociale</div><div class="info-field-value">${esc(clienteName(r))}</div></div><div class="info-field"><div class="info-field-label">Codice Fiscale / P.IVA</div><div class="info-field-value">${esc(cfPiva(r)||'-')}</div></div><div class="info-field"><div class="info-field-label">Numero</div><div class="info-field-value">${esc(r.numero_contatto||'-')}</div></div></div><div class="section-divider">Dettagli</div><div class="detail-block">${esc(r.dettagli_segnalazione||'-')}</div><div class="section-divider">File — ${esc(fName(r))}</div><div style="margin-bottom:16px;">${fHtml}${driveLink(r.link_cartella_drive)}</div>${azioniGestioneHtml(r)}`;
+ const dettagli=presentaDettagli(r,'Dettagli');
+ const note=percorsoGestione(r)==='piu-sicuri'&&r.note_back_office
+  ? `<div class="section-divider">Note Back Office</div><div class="detail-block cellulari-registrati">${esc(r.note_back_office)}</div>` : '';
+ document.getElementById('modalGestBody').innerHTML=`<div class="section-divider">Informazioni Cliente</div><div class="info-grid"><div class="info-field"><div class="info-field-label">Operatore</div><div class="info-field-value">${esc(r.operatore||'-')}</div></div><div class="info-field"><div class="info-field-label">Ragione Sociale</div><div class="info-field-value">${esc(clienteName(r))}</div></div><div class="info-field"><div class="info-field-label">Codice Fiscale / P.IVA</div><div class="info-field-value">${esc(cfPiva(r)||'-')}</div></div>${dettagli.contatto}</div>${dettagli.blocco}${note}<div class="section-divider">File — ${esc(fName(r))}</div><div style="margin-bottom:16px;">${fHtml}${driveLink(r.link_cartella_drive)}</div>${azioniGestioneHtml(r)}`;
  if(window.MiroxUpload)window.MiroxUpload.bindAll(document.getElementById('modalGestBody'));
  document.getElementById('modalGest').classList.add('active');
 }
@@ -567,7 +647,8 @@ function renderRiep(d){const tb=document.getElementById('tbRiep');if(!d.length){
 function filterRiepilogo(){const st=document.getElementById('fRiepStato').value,a=document.getElementById('fRiepOperatore').value,s=document.getElementById('fRiepSearch').value.toLowerCase(),h=document.getElementById('fRiepHideChiusi').checked;renderRiep(dataRiep.filter(r=>(!st||statoVisibile(r.stato)===st)&&(!a||String(r.operatore||'').trim()===a)&&(!s||clienteName(r).toLowerCase().includes(s))&&(!h||r.stato!=='Chiuso')));}
 
 async function openRiep(id){const r=dataRiep.find(x=>x.id===id);if(!r){toast('Non trovata','danger');return;}document.getElementById('modalRiepTitle').textContent=percorsoGestione(r)==='angel'?'Riepilogo Angel':'Dettagli e Note';editingId=id;let chat=[];try{chat=Array.isArray(r.storico_chat)?r.storico_chat:JSON.parse(r.storico_chat||'[]');}catch(e){}const g=giorniDa(r.data_apertura_segnalazione),gc=g>5?'var(--danger)':g>3?'var(--warning)':'var(--success)';const safeId=safeSegId(id);const files=await listFiles(id);const fHtml=files.length?files.map(f=>fileLink(`segnalazione_${safeId}/${f.name}`,f.name)).join(''):'';const legacyDriveHtml=driveLink(r.link_cartella_drive);
-document.getElementById('modalRiepBody').innerHTML=`<div class="section-divider">Informazioni Cliente</div><div class="info-grid"><div class="info-field"><div class="info-field-label">Ragione Sociale</div><div class="info-field-value">${esc(clienteName(r))}</div></div><div class="info-field"><div class="info-field-label">Codice Fiscale / P.IVA</div><div class="info-field-value">${esc(cfPiva(r)||'-')}</div></div><div class="info-field"><div class="info-field-label">Numero</div><div class="info-field-value">${esc(r.numero_contatto||'-')}</div></div><div class="info-field"><div class="info-field-label">Operatore</div><div class="info-field-value">${esc(r.operatore||'-')}</div></div><div class="info-field"><div class="info-field-label">Gestione</div><div class="info-field-value">${esc(r.gestione_pratica||'-')}</div></div></div><div class="section-divider">Dettagli Segnalazione</div><div class="detail-block">${esc(r.dettagli_segnalazione||'-')}</div>${fHtml||legacyDriveHtml?`<div class="section-divider">File — ${fName(r)}</div><div style="margin-bottom:16px;">${fHtml}${legacyDriveHtml}</div>`:''}<div class="section-divider">Gestione</div><div class="info-grid"><div class="info-field"><div class="info-field-label">Stato</div><div class="info-field-value">${bStato(r.stato)}</div></div><div class="info-field"><div class="info-field-label">Data Invio</div><div class="info-field-value">${fmtDate(r.data_invio_richiesta)}</div></div><div class="info-field"><div class="info-field-label">Data Apertura</div><div class="info-field-value">${fmtDate(r.data_apertura_segnalazione)}</div></div><div class="info-field"><div class="info-field-label">Giorni</div><div class="info-field-value"style="font-weight:700;color:${gc}">${g} ${g===1?'giorno':'giorni'}</div></div><div class="info-field"><div class="info-field-label">${percorsoGestione(r)==='angel'&&r.azione_eseguita==='Angel'?'Apertura Angel':'Azione'}</div><div class="info-field-value">${percorsoGestione(r)==='angel'&&r.azione_eseguita==='Angel'?'Confermata':esc(r.azione_eseguita||'-')}</div></div>${r.tipo_ask?`<div class="info-field"><div class="info-field-label">Tipo ASK</div><div class="info-field-value">${esc(r.tipo_ask)}</div></div>`:''} ${r.numero_ask?`<div class="info-field"><div class="info-field-label">N. ASK</div><div class="info-field-value"style="color:var(--primary);font-weight:700;">${esc(r.numero_ask)}</div></div>`:''}</div>${r.note_back_office?`<div class="section-divider">Note Back Office</div><div class="detail-block"style="border-left:3px solid var(--warning);padding-left:16px;">${esc(r.note_back_office)}</div>`:''}<div class="section-divider">Cronologia Note</div><div class="chat-area"id="chatArea">${chat.length?chat.map(m=>`<div class="chat-msg"><div class="chat-msg-time">${esc(m&&m.timestamp)}</div><div class="chat-msg-text">${esc(m&&m.message)}</div></div>`).join(''):'<div style="text-align:center;color:var(--text-light);padding:16px;">Nessuna nota</div>'}</div><div class="action-section"><div class="action-title">Aggiungi Nota${r.stato!=='Chiuso'?' / Aggiorna Stato':''}</div><div class="chat-input-row"><textarea class="form-control"id="rNota"placeholder="Scrivi una nota..."rows="2"></textarea><button type="button" class="btn btn-secondary"onclick="addNote()">Aggiungi</button></div>${r.stato!=='Chiuso'?`<div class="form-group"style="margin-top:14px;"><label class="form-label">Aggiorna Stato</label><select class="form-control"id="rStato"><option value="">Mantieni attuale</option><option value="Chiuso">Chiuso</option></select></div>`:'<input type="hidden"id="rStato"value="">'}<div style="text-align:right;margin-top:12px;"><button type="button" class="btn btn-primary"onclick="salvaRiep()">Aggiorna Stato</button></div></div>`;
+const dettagli=presentaDettagli(r,'Dettagli Segnalazione');
+ document.getElementById('modalRiepBody').innerHTML=`<div class="section-divider">Informazioni Cliente</div><div class="info-grid"><div class="info-field"><div class="info-field-label">Ragione Sociale</div><div class="info-field-value">${esc(clienteName(r))}</div></div><div class="info-field"><div class="info-field-label">Codice Fiscale / P.IVA</div><div class="info-field-value">${esc(cfPiva(r)||'-')}</div></div>${dettagli.contatto}<div class="info-field"><div class="info-field-label">Operatore</div><div class="info-field-value">${esc(r.operatore||'-')}</div></div><div class="info-field"><div class="info-field-label">Gestione</div><div class="info-field-value">${esc(r.gestione_pratica||'-')}</div></div></div>${dettagli.blocco}${fHtml||legacyDriveHtml?`<div class="section-divider">File — ${fName(r)}</div><div style="margin-bottom:16px;">${fHtml}${legacyDriveHtml}</div>`:''}<div class="section-divider">Gestione</div><div class="info-grid"><div class="info-field"><div class="info-field-label">Stato</div><div class="info-field-value">${bStato(r.stato)}</div></div><div class="info-field"><div class="info-field-label">Data Invio</div><div class="info-field-value">${fmtDate(r.data_invio_richiesta)}</div></div><div class="info-field"><div class="info-field-label">Data Apertura</div><div class="info-field-value">${fmtDate(r.data_apertura_segnalazione)}</div></div><div class="info-field"><div class="info-field-label">Giorni</div><div class="info-field-value"style="font-weight:700;color:${gc}">${g} ${g===1?'giorno':'giorni'}</div></div><div class="info-field"><div class="info-field-label">${percorsoGestione(r)==='angel'&&r.azione_eseguita==='Angel'?'Apertura Angel':'Azione'}</div><div class="info-field-value">${percorsoGestione(r)==='angel'&&r.azione_eseguita==='Angel'?'Confermata':esc(r.azione_eseguita||'-')}</div></div>${r.tipo_ask?`<div class="info-field"><div class="info-field-label">Tipo ASK</div><div class="info-field-value">${esc(r.tipo_ask)}</div></div>`:''} ${r.numero_ask?`<div class="info-field"><div class="info-field-label">N. ASK</div><div class="info-field-value"style="color:var(--primary);font-weight:700;">${esc(r.numero_ask)}</div></div>`:''}</div>${r.note_back_office?`<div class="section-divider">Note Back Office</div><div class="detail-block${percorsoGestione(r)==='piu-sicuri'?' cellulari-registrati':''}" style="border-left:3px solid var(--warning);padding-left:16px;">${esc(r.note_back_office)}</div>`:''}<div class="section-divider">Cronologia Note</div><div class="chat-area"id="chatArea">${chat.length?chat.map(m=>`<div class="chat-msg"><div class="chat-msg-time">${esc(m&&m.timestamp)}</div><div class="chat-msg-text">${esc(m&&m.message)}</div></div>`).join(''):'<div style="text-align:center;color:var(--text-light);padding:16px;">Nessuna nota</div>'}</div><div class="action-section"><div class="action-title">Aggiungi Nota${r.stato!=='Chiuso'?' / Aggiorna Stato':''}</div><div class="chat-input-row"><textarea class="form-control"id="rNota"placeholder="Scrivi una nota..."rows="2"></textarea><button type="button" class="btn btn-secondary"onclick="addNote()">Aggiungi</button></div>${r.stato!=='Chiuso'?`<div class="form-group"style="margin-top:14px;"><label class="form-label">Aggiorna Stato</label><select class="form-control"id="rStato"><option value="">Mantieni attuale</option><option value="Chiuso">Chiuso</option></select></div>`:'<input type="hidden"id="rStato"value="">'}<div style="text-align:right;margin-top:12px;"><button type="button" class="btn btn-primary"onclick="salvaRiep()">Aggiorna Stato</button></div></div>`;
 document.getElementById('modalRiep').classList.add('active');}
 async function addNote(){const txt=document.getElementById('rNota').value.trim();if(!txt){toast('Scrivi una nota','warning');return;}const ts=new Date().toLocaleString('it-IT');const area=document.getElementById('chatArea');if(area.innerHTML.includes('Nessuna nota'))area.innerHTML='';area.innerHTML+=`<div class="chat-msg"><div class="chat-msg-time">${ts}</div><div class="chat-msg-text">${esc(txt)}</div></div>`;area.scrollTop=area.scrollHeight;document.getElementById('rNota').value='';const msgs=Array.from(document.querySelectorAll('#chatArea .chat-msg')).map(m=>({timestamp:m.querySelector('.chat-msg-time').textContent,message:m.querySelector('.chat-msg-text').textContent}));try{const{data,error}=await sb.from('segnalazioni').update({storico_chat:msgs}).eq('id',editingId).select().single();if(error)throw error;const idx=dataRiep.findIndex(x=>x.id===editingId);if(idx>-1)dataRiep[idx].storico_chat=data.storico_chat;toast('Nota salvata','success');}catch(e){toast('Errore salvataggio nota: '+e.message,'danger');}}
 async function salvaRiep(){const st=document.getElementById('rStato').value;if(st!=='Chiuso'){toast('Seleziona un nuovo stato','warning');return;}try{showLoad('Salvataggio...');const up={stato:st};if(st==='Chiuso')up.data_chiusura=new Date().toISOString();const{error}=await sb.from('segnalazioni').update(up).eq('id',editingId);if(error)throw error;showOk('Stato aggiornato');setTimeout(()=>{closeModal('modalRiep');loadRiep();updateCounters();},1000);}catch(e){showErr(e.message);}}
