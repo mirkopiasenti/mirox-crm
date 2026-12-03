@@ -2,12 +2,14 @@
 
 Aggiornato:2026-12-03. Promemoria di ripresa; non autorizza push, attivazioni o ripresa di attività sospese. Dettagli tecnici in AGENTS/README/databaseREADME e nelle guide citate.
 
-## Segnalazioni, cellulari e webhook Più Sicuri —03/12, pronto in locale
+## Segnalazioni, cellulari e webhook Più Sicuri —03/12, pubblicato e collaudato in modalità test
 
 - Nuova segnalazione Più Sicuri sostituisce Numero Contatto e Dettagli Segnalazione con uno o più cellulari (9 o 10 cifre), con aggiunta e rimozione dei campi. I dettagli Da gestire e Riepilogo mostrano i numeri salvati. Disattivata chiude tutta la pratica. Riusati i campi esistenti, con lettura compatibile dello storico.
 - Grokbot ha confermato webhook dedicato, deduplica per request ID, callback Bearer e prova a vuoto. Preparati i due endpoint e la migrazione `20261203193807_segnalazioni_piu_sicuri_webhook.sql`. Accodamento atomico delle nuove pratiche quando attivo, retry nel cron esistente, chiusura solo con esito favorevole per tutti i cellulari originali. Esito parziale o errore visibile nelle Note Back Office. Prova separata, modalità iniziale spenta.
 - Build e 929/929 test verdi in copia isolata, otto test con porte locali eseguiti separatamente. SQL PGlite 0.5.13 verde su permessi, prove, ripetizioni, chiusura manuale e storico. Aggiornati README, AGENTS e databaseREADME.
-- Grokbot ha creato il webhook dedicato, confermato POST HTTPS con chiave mittente Bearer e salvato il token di ritorno. I quattro Secret per URL, modalità `test` e credenziali sono solo Production, ambiti Builds/Functions/Runtime. Proprietario ha richiesto il rilascio e la prova a vuoto. Migrazione applicata e riletta come `20261203210603`, registro vuoto e 623 segnalazioni identiche per impronta. Attesi pubblicazione e collaudo.
+- Grokbot ha creato il webhook dedicato e salvato il token Bearer di ritorno. URL e due credenziali sono Secret Production negli ambiti Builds/Functions/Runtime. `GROKBOT_PIU_SICURI_WEBHOOK_MODE=test` è una variabile ordinaria Production. Il primo deploy `6b11d9f66f6c5319158cc088` è fallito perché il valore `test` era marcato Secret e la scansione lo trovava nel codice. Corretto il solo flag della modalità senza disattivare la scansione.
+- Migrazione applicata e riletta come `20261203210603`. RLS, indice e quattro RPC service-only verificati. L’advisor aggiunge la sola informazione sulla tabella RLS senza policy browser. Runtime `48e45d2` su main, CI `47203179716` verde Linux e Windows, Netlify `6b11db30554917116f122c83` online alle 22:14 Europe/Rome. Due URL Segnalazioni con script identici, due asset JS e due API 401 senza credenziale verificati via HTTPS.
+- Prova a vuoto consegnata al primo tentativo alle 22:15:08 Europe/Rome. Callback autenticato ricevuto alle 22:16:46 e riletto con due esiti simulati `disattivato`, `dry_run=true` e nessun ID di segnalazione associato. Tutte le 623 segnalazioni esistenti identiche per impronta, zero invii reali. Modalità `test` confermata. L’attivazione per pratiche reali richiede una richiesta separata.
 
 ## Magis multisito nel Compilatore PDF Energy —02/12, pubblicato
 

@@ -117,6 +117,8 @@ La migrazione sorgente `20261203193807_segnalazioni_piu_sicuri_webhook.sql` aggi
 
 Applicata e riletta il 03/12/2026 come `20261203210603`. RLS, indice e quattro RPC INVOKER service-only verificati. Il registro appena creato era vuoto e le 623 segnalazioni esistenti avevano la stessa impronta pre e post migrazione.
 
+Il collaudo del 03/12 ha registrato una riga di prova separata con `dry_run=true` e `segnalazione_id=NULL`. I due esiti simulati di Grokbot sono stati accettati dal callback autenticato e riletti nel registro. L’impronta delle 623 segnalazioni è rimasta identica.
+
 ## Assicurazione impianti Luce e Gas — 12/11/2026
 
 Sorgente `20261112214904_vendita_energia_assicurazione_impianti.sql` creata con CLI
