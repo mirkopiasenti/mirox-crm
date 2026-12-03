@@ -121,6 +121,8 @@ Il collaudo del 03/12 ha registrato una riga di prova separata con `dry_run=true
 
 Il registro Mirox memorizza la consegna del webhook e l’esito di fine pratica. L’ordine di lavorazione, la sospensione serale e il riscontro dei singoli numeri in dubbio sono gestiti nel registro di Grokbot. Durante la sospensione la segnalazione Mirox resta in Da gestire.
 
+Attivazione del 03/12/2026 verificata in sola lettura dopo il deploy. Le 623 segnalazioni precedenti hanno la stessa impronta. La pratica Più Sicuri già in Da gestire è rimasta in coda manuale. Zero righe webhook retroattive.
+
 ## Assicurazione impianti Luce e Gas — 12/11/2026
 
 Sorgente `20261112214904_vendita_energia_assicurazione_impianti.sql` creata con CLI
