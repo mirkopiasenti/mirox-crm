@@ -119,6 +119,8 @@ Applicata e riletta il 03/12/2026 come `20261203210603`. RLS, indice e quattro R
 
 Il collaudo del 03/12 ha registrato una riga di prova separata con `dry_run=true` e `segnalazione_id=NULL`. I due esiti simulati di Grokbot sono stati accettati dal callback autenticato e riletti nel registro. L’impronta delle 623 segnalazioni è rimasta identica.
 
+Il registro Mirox memorizza la consegna del webhook e l’esito di fine pratica. L’ordine di lavorazione, la sospensione serale e il riscontro dei singoli numeri in dubbio sono gestiti nel registro di Grokbot. Durante la sospensione la segnalazione Mirox resta in Da gestire.
+
 ## Assicurazione impianti Luce e Gas — 12/11/2026
 
 Sorgente `20261112214904_vendita_energia_assicurazione_impianti.sql` creata con CLI
