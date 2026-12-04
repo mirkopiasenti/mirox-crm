@@ -15,7 +15,7 @@ Rilascio autorizzato dal proprietario29/10: soltanto planning, esclusi i commit 
 Migration production20261029210434 applicata; deploy verificato dal checkout isolato basato su origin/main7f9d930.
 Nessuna modifica agli account, alle gare o alle tabelle condivise col Call Center.
 
-## Sabati di Matteo e variazioni evidenziate — 04/12/2026, locale
+## Sabati di Matteo e variazioni evidenziate — 04/12/2026, pubblicato
 
 Il sabato mattina di Matteo va dalle 09:00 alle 12:30, pari a 3:30. Il sabato intero con la fascia pomeridiana 15:30–19:00 vale 7:00. Per novembre già salvato, l’apertura in Admin corregge nella bozza le fasce originali 09:30–12:30 senza eccezioni registrate. Il salvataggio conserva la bozza, l’approvazione aggiorna il pubblicato. I mesi nuovi usano la fascia base corretta.
 

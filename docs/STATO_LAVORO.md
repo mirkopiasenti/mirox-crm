@@ -2,11 +2,12 @@
 
 Aggiornato:2026-12-04. Promemoria di ripresa; non autorizza push, attivazioni o ripresa di attività sospese. Dettagli tecnici in AGENTS/README/databaseREADME e nelle guide citate.
 
-## Personale, sabati di Matteo e celle gialle —04/12, locale
+## Personale, sabati di Matteo e celle gialle —04/12, pubblicato
 
 - Sabato mattina 09:00–12:30, pari a 210 minuti. Rilettura in sola lettura di produzione: configurazione personalizzata assente, solo novembre 2026 salvato. Quattro fasce ordinarie legacy in bozza versione 10 e pubblicato versione 8. L’Admin riceve la rettifica nella bozza all’apertura di novembre, con salvataggio e approvazione ordinari. Nessuna riscrittura diretta del database o dello snapshot approvato.
 - Giallo fluo su assenze, lavori fuori orario, presenza ordinaria diversa, extra e altre variazioni nella singola cella di calendario e nelle colonne interessate delle schede ore. Vista personale ed export di planning evidenziano le variazioni condivisibili. Nuovi turni con riferimento ricorrente nel JSONB, storico compatibile.
-- Build e 931/931 verifiche verdi in copia isolata, otto test con loopback eseguiti separatamente. DOM Node verifica classe sulle celle, turno standard, correzione in bozza con CAS e pubblicato conservato. Quattro pagine sintetiche dei tre tipi di PDF renderizzate e controllate. Guide aggiornate. Rilascio in attesa di richiesta esplicita, poi la bozza di novembre resta da salvare o approvare.
+- Build e 931/931 verifiche verdi in copia isolata, otto test con loopback eseguiti separatamente. DOM Node verifica classe sulle celle, turno standard, correzione in bozza con CAS e pubblicato conservato. Quattro pagine sintetiche dei tre tipi di PDF renderizzate e controllate. Guide aggiornate.
+- Push richiesto e completato con `7a9b6ee` su main. CI `47373788694` verde Linux e Windows. Netlify `6b12e70015b97ad905595e78` online. SHA, due pagine nelle varianti con e senza .html, tre asset identici alla build e API Personale 401 senza sessione verificati via HTTPS. La rettifica nel mese già salvato si carica in bozza e passa dal consueto salvataggio o approvazione Admin.
 
 ## Segnalazioni, cellulari e webhook Più Sicuri —03/12, attivo in produzione
 
