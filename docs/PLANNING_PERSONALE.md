@@ -15,6 +15,12 @@ Rilascio autorizzato dal proprietario29/10: soltanto planning, esclusi i commit 
 Migration production20261029210434 applicata; deploy verificato dal checkout isolato basato su origin/main7f9d930.
 Nessuna modifica agli account, alle gare o alle tabelle condivise col Call Center.
 
+## Sabati di Matteo e variazioni evidenziate — 04/12/2026, locale
+
+Il sabato mattina di Matteo va dalle 09:00 alle 12:30, pari a 3:30. Il sabato intero con la fascia pomeridiana 15:30–19:00 vale 7:00. Per novembre già salvato, l’apertura in Admin corregge nella bozza le fasce originali 09:30–12:30 senza eccezioni registrate. Il salvataggio conserva la bozza, l’approvazione aggiorna il pubblicato. I mesi nuovi usano la fascia base corretta.
+
+Nel calendario la sola casella del dipendente diventa giallo fluo con variazioni di turno, ferie, permessi, malattia, chiusure, fuori negozio, dettagli condivisi, presenza effettiva diversa o straordinari. La presenza effettiva diversa compare sotto l’orario. Nelle schede ore e nel relativo PDF si colorano i valori interessati. Il planning personale e i PDF di planning mostrano l’evidenziazione delle variazioni condivisibili. I riposi ordinari e le mezze giornate previste dall’alternanza mantengono lo stile normale. Il riferimento settimanale viene salvato con i turni nuovi e per i documenti legacy è ricavato dalla configurazione disponibile.
+
 ## Disponibilita call center — rilascio04/11/2026
 
 Correzione sessione CC05/11/2026: `moduli/call-center/js/config.js` espone lo stesso client Supabase anche come `window.db`, richiesto da MiroxApi per leggere e rinnovare il JWT. Il solo `const db` lasciava le richieste degli slot senza Authorization, pur con disponibilita corretta nel DB. Riprodotto il difetto con configurazione/MiroxApi/client slot reali; regressione sulle tre pagine con sessione valida/scaduta,9–10chiusi e11aperto.649/649test verdi, nessun nuovo client/Auth, nessuna modifica a planning, flag, disponibilita SQL, schema, RPC, trigger o permessi. I componenti condivisi devono ricevere il client su window, senza duplicare la sessione. Pubblicato05/11 `ee29ac5`: CI42011095895LinuxNode22verde649test/0skip, Netlify6aec5a7b4fbbc8c9478b6416online; configCC HTTP200 identica al sorgente con client condiviso. Slot pubblici9=0,10=0,11=24; nessuna sessione/prenotazione reale creata. Ricaricare la pagina CC per caricare il fix.

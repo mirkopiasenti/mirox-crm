@@ -58,7 +58,7 @@
     const schedule = (morning, afternoon, saturday) => [[], ...Array.from({length: 5}, () => [morning, afternoon]), saturday];
     return { employees: [
       { id: 'matteo', name: 'Matteo', profileId: null, contractMinutes: 2400, from: '2026-11', until: null,
-        week: schedule(['09:30','12:30'], ['15:30','19:30'], [['09:30','12:30'],['15:30','19:00']]) },
+        week: schedule(['09:30','12:30'], ['15:30','19:30'], [['09:00','12:30'],['15:30','19:00']]) },
       { id: 'vincenzo', name: 'Vincenzo', profileId: null, contractMinutes: 2400, from: '2026-11', until: null,
         week: schedule(['09:00','12:00'], ['15:30','19:30'], [['09:00','12:30'],['15:30','19:00']]) },
       { id: 'isabella', name: 'Isabella', profileId: null, contractMinutes: 1800, from: '2026-11', until: null,
@@ -104,24 +104,27 @@
       entries:[...clean.entries,...clone(previous.entries.filter(e => !isOperationalEmployee(e.employeeId,clean.month)))]};
   }
   const requiresRotation = document => ['matteo','vincenzo'].every(id => document.employees.some(e => e.id === id));
+  function recurringSlots(date, employee, firstMondayOff) {
+    const wd = weekday(date), shift = employee.week[wd];
+    if (!firstMondayOff || !['matteo','vincenzo'].includes(employee.id) || ![1,6].includes(wd)) return shift;
+    const firstDay = weekday(date.slice(0,7) + '-01');
+    const firstMonday = 1 + (8 - firstDay) % 7;
+    const weekIndex = Math.floor((Number(date.slice(8)) - firstMonday) / 7);
+    const mondayOff = weekIndex % 2 === 0 ? firstMondayOff : firstMondayOff === 'matteo' ? 'vincenzo' : 'matteo';
+    if (wd === 1 && employee.id === mondayOff) return shift.filter(p => minutes(p[0]) >= 720);
+    if (wd === 6 && employee.id !== mondayOff) return shift.filter(p => minutes(p[1]) <= 900);
+    return shift;
+  }
   function generate(value, config, firstMondayOff = null) {
     const employees = validateConfig(config).employees.filter(e => e.from <= month(value) && (!e.until || e.until >= value));
     if (!employees.length) fail('Nessun dipendente attivo nel mese');
     if (firstMondayOff !== null && !['matteo','vincenzo'].includes(firstMondayOff)) fail('Alternanza non valida');
     if (!requiresRotation({employees})) firstMondayOff = null;
-    const days = dates(value), firstMonday = days.find(d => weekday(d) === 1);
     const entries = [];
-    for (const date of days) {
-      const wd = weekday(date);
-      const weekIndex = Math.floor((Date.parse(`${date}T12:00:00Z`) - Date.parse(`${firstMonday}T12:00:00Z`)) / 604800000);
-      const mondayOff = weekIndex % 2 === 0 ? firstMondayOff : firstMondayOff === 'matteo' ? 'vincenzo' : 'matteo';
+    for (const date of dates(value)) {
       for (const employee of employees) {
-        let shift = clone(employee.week[wd]);
-        if (firstMondayOff && ['matteo','vincenzo'].includes(employee.id)) {
-          if (wd === 1 && employee.id === mondayOff) shift = shift.filter(p => minutes(p[0]) >= 720);
-          if (wd === 6 && employee.id !== mondayOff) shift = shift.filter(p => minutes(p[1]) <= 900);
-        }
-        entries.push({ date, employeeId: employee.id, slots: shift, absences: [], workedMinutes: null, extraMinutes: 0, details: '', note: '', closed: false, offsite: false });
+        const regularSlots = recurringSlots(date, employee, firstMondayOff);
+        entries.push({ date, employeeId: employee.id, slots: clone(regularSlots), regularSlots: clone(regularSlots), absences: [], workedMinutes: null, extraMinutes: 0, details: '', note: '', closed: false, offsite: false });
       }
     }
     return { month: value, firstMondayOff, employees: employees.map(({profileId, week, from, until, ...e}) => e), entries };
@@ -170,7 +173,8 @@
       if (typeof d.note !== 'string' || d.note.length > 1000) fail('Nota troppo lunga');
       const details = d.details === undefined ? '' : d.details;
       if (typeof details !== 'string' || details.length > 500) fail('Dettagli non validi: massimo 500 caratteri');
-      return { date:d.date, employeeId:d.employeeId, slots:shift, absences, workedMinutes, extraMinutes, details:details.trim(), note:d.note, closed:d.closed, offsite };
+      return { date:d.date, employeeId:d.employeeId, slots:shift, absences, workedMinutes, extraMinutes, details:details.trim(), note:d.note, closed:d.closed, offsite,
+        ...(d.regularSlots === undefined ? {} : {regularSlots:slots(d.regularSlots)}) };
     });
     return { month:input.month, firstMondayOff:input.firstMondayOff, employees, entries };
   }
@@ -195,10 +199,35 @@
       return sum;
     }, {planned:0, ordinary:0, extra:0, ferie:0, permessi:0, malattia:0, pending:0});
   }
-  function publicDocument(document, employeeId) {
+  function dayVariations(day, document, config) {
+    const employee = config.employees.find(e => e.id === day.employeeId);
+    const regular = day.regularSlots ?? (employee && recurringSlots(day.date, employee, document.firstMondayOff));
+    const planned = day.closed || !!regular && formatSlots(day.slots) !== formatSlots(regular);
+    const absent = absenceMinutes(day);
+    const worked = day.workedMinutes !== null && day.workedMinutes !== slotMinutes(day.slots) - absent;
+    return {planned:planned || day.offsite || !!day.details, ordinary:planned || absent > 0 || worked, worked,
+      extra:day.extraMinutes > 0, shared:planned || absent > 0 || !!day.details};
+  }
+  function correctNovemberMatteoSaturdays(document) {
+    if (document.month !== '2026-11') return document;
+    let changed = false;
+    const entries = document.entries.map(day => {
+      if (day.employeeId !== 'matteo' || weekday(day.date) !== 6 || day.regularSlots
+        || day.closed || day.offsite || day.absences.length || day.workedMinutes !== null
+        || day.extraMinutes || day.details || day.note) return day;
+      const shift = formatSlots(day.slots);
+      if (shift !== '09:30-12:30' && shift !== '09:30-12:30 / 15:30-19:00') return day;
+      const corrected = [['09:00','12:30'], ...day.slots.slice(1)];
+      changed = true;
+      return {...day, slots:corrected, regularSlots:clone(corrected)};
+    });
+    return changed ? {...document, entries} : document;
+  }
+  function publicDocument(document, employeeId, config = defaultConfig()) {
     const clean = validateDocument(document);
     return { month:clean.month, employees:clean.employees.filter(e => e.id === employeeId).map(e => ({id:e.id,name:e.name})),
-      entries:clean.entries.filter(e => e.employeeId === employeeId).map(d => ({date:d.date,employeeId:d.employeeId,slots:availableSlots(d),absentMinutes:absenceMinutes(d),closed:d.closed,details:d.details})) };
+      entries:clean.entries.filter(e => e.employeeId === employeeId).map(d => ({date:d.date,employeeId:d.employeeId,slots:availableSlots(d),absentMinutes:absenceMinutes(d),closed:d.closed,details:d.details,
+        hasVariation:dayVariations(d,clean,config).shared})) };
   }
   function holiday(date) {
     const recurring = {'01-01':'Capodanno','01-06':'Epifania','04-25':'Liberazione','05-01':'Festa del lavoro','06-02':'Festa della Repubblica','08-15':'Ferragosto','11-01':'Ognissanti','12-08':'Immacolata','12-25':'Natale','12-26':'Santo Stefano'};
@@ -209,5 +238,5 @@
     easter.setUTCDate(easter.getUTCDate()+1);
     return easter.toISOString().slice(0,10) === date ? 'Lunedì dell’Angelo' : '';
   }
-  return {TYPES,WEEKDAYS,UUID,clone,month,dates,weekday,minutes,hours,slots,parseSlots,formatSlots,slotMinutes,defaultConfig,validateConfig,isOperationalEmployee,operationalConfig,operationalDocument,preserveArchived,requiresRotation,generate,validateDocument,absenceMinutes,availableSlots,summary,publicDocument,holiday};
+  return {TYPES,WEEKDAYS,UUID,clone,month,dates,weekday,minutes,hours,slots,parseSlots,formatSlots,slotMinutes,defaultConfig,validateConfig,isOperationalEmployee,operationalConfig,operationalDocument,preserveArchived,requiresRotation,generate,validateDocument,absenceMinutes,availableSlots,summary,dayVariations,correctNovemberMatteoSaturdays,publicDocument,holiday};
 });

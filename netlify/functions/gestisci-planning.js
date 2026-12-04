@@ -75,7 +75,7 @@ async function handle(event,deps={}) {
         const audit = await checked(client.from('personale_planning_audit').select('id,azione,versione,created_at').eq('mese',`${value}-01`).order('id',{ascending:false}).limit(20));
         return reply(200,{row:operationalRow(row),audit});
       }
-      const document = row?.pubblicato ? Core.publicDocument(row.pubblicato,ownEmployee.id) : null;
+      const document = row?.pubblicato ? Core.publicDocument(row.pubblicato,ownEmployee.id,config) : null;
       return reply(200,{document:document?.employees.length ? document : null,publishedAt:document?.employees.length ? row.pubblicato_at : null});
     }
     const type = params.type || 'personal';
@@ -88,7 +88,7 @@ async function handle(event,deps={}) {
     if (!document) return reply(404,{error:'Salva o pubblica il planning prima di esportarlo'});
     const employeeId = admin ? params.employeeId : ownEmployee.id;
     if (type !== 'collective' && !document.employees.some(e => e.id === employeeId)) return reply(404,{error:'Dipendente non presente nel mese'});
-    const buffer = await (deps.generatePdf || require('./_lib/planning-pdf').generatePdf)(document,{type,employeeId,draft:source==='draft'});
+    const buffer = await (deps.generatePdf || require('./_lib/planning-pdf').generatePdf)(document,{type,employeeId,draft:source==='draft',config});
     return {statusCode:200,headers:{...headers,'Content-Type':'application/pdf','Content-Disposition':`attachment; filename="planning-${value}-${type}.pdf"`},isBase64Encoded:true,body:buffer.toString('base64')};
   } catch (error) {
     if (error?.code === '40001') return reply(409,{error:'Un altro amministratore ha modificato i dati. Ricarica prima di salvare; le tue modifiche restano aperte.'});

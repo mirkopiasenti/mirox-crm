@@ -15,7 +15,7 @@ function personalIndications(day) {
   return [halfDay ? 'Mezza giornata' : '', day.absences.length ? `Assenza ${Core.hours(Core.absenceMinutes(day))}` : '', day.details].filter(Boolean).join('; ');
 }
 
-async function generatePdf(input, { type = 'personal', employeeId, draft = true } = {}) {
+async function generatePdf(input, { type = 'personal', employeeId, draft = true, config = Core.defaultConfig() } = {}) {
   if (!['personal', 'collective', 'hours'].includes(type)) throw new Error('Tipo PDF non valido');
   const data = Core.validateDocument(input);
   const employees = type === 'collective' ? data.employees : data.employees.filter(e => e.id === employeeId);
@@ -86,12 +86,19 @@ async function generatePdf(input, { type = 'personal', employeeId, draft = true 
       const days = group.map(e => data.entries.find(d => d.date === date && d.employeeId === e.id));
       const weekday = Core.WEEKDAYS[Core.weekday(date)];
       const dayLabel = `${type === 'personal' ? weekday : weekday.slice(0, 3)} ${date.slice(8)}/${date.slice(5, 7)}`;
-      let values;
-      if (type === 'collective') values = [dayLabel, ...days.map(d => Core.formatSlots(Core.availableSlots(d)) || (d.absences.length ? 'Assente' : d.closed ? 'Chiusura' : 'Riposo'))];
-      else if (type === 'personal') values = [dayLabel, Core.formatSlots(Core.availableSlots(days[0])) || '-', personalIndications(days[0])];
-      else {
+      const changes = days.map(day => Core.dayVariations(day, data, config));
+      let values, highlighted;
+      if (type === 'collective') {
+        values = [dayLabel, ...days.map(d => Core.formatSlots(Core.availableSlots(d)) || (d.absences.length ? 'Assente' : d.closed ? 'Chiusura' : 'Riposo'))];
+        highlighted = [false, ...changes.map(change => change.shared)];
+      } else if (type === 'personal') {
+        values = [dayLabel, Core.formatSlots(Core.availableSlots(days[0])) || '-', personalIndications(days[0])];
+        highlighted = [false, changes[0].shared];
+      } else {
         const d = days[0], planned = Core.slotMinutes(d.slots), ordinary = d.workedMinutes ?? planned - Core.absenceMinutes(d);
-        values = [dayLabel, Core.hours(planned), `${Core.hours(ordinary)}${d.workedMinutes === null && ordinary ? ' S' : ''}`, Core.hours(d.extraMinutes), ...Core.TYPES.map(t => Core.hours(Core.absenceMinutes(d, t))), d.absences.filter(a => a.type === 'malattia' && a.code).map(a => a.code).join(', ')];
+        const absences = Core.TYPES.map(t => Core.absenceMinutes(d, t));
+        values = [dayLabel, Core.hours(planned), `${Core.hours(ordinary)}${d.workedMinutes === null && ordinary ? ' S' : ''}`, Core.hours(d.extraMinutes), ...absences.map(Core.hours), d.absences.filter(a => a.type === 'malattia' && a.code).map(a => a.code).join(', ')];
+        highlighted = [false, changes[0].planned, changes[0].ordinary, changes[0].extra, ...absences];
       }
       values = values.map(printable);
       const fontSize = type === 'hours' ? 7.5 : type === 'collective' ? 8 : 10;
@@ -102,6 +109,7 @@ async function generatePdf(input, { type = 'personal', employeeId, draft = true 
       else if (Number(date.slice(8)) % 2 === 0) doc.rect(32, y, width, rowHeight).fill('#f6f9fc');
       let x = 32;
       values.forEach((value, i) => {
+        if (highlighted[i]) doc.rect(x, y, widths[i], rowHeight).fill('#ffff00');
         doc.font(i === 0 ? 'Helvetica-Bold' : 'Helvetica').fontSize(fontSize).fillColor('#0a2540')
           .text(value, x + 7, y + (type === 'personal' ? 4 : 1.5), { width: widths[i] - 14, align: type === 'personal' ? 'center' : 'left' });
         x += widths[i];

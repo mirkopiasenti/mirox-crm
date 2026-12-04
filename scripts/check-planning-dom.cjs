@@ -3,6 +3,9 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const Core=require(process.cwd()+'/js/planning-core');
 const escapeHtml=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const settle=async()=>{for(let i=0;i<8;i++)await new Promise(r=>setImmediate(r));};
+class PlanningDate extends Date {
+ constructor(...args){super(...(args.length?args:['2026-11-03T12:00:00Z']));}
+}
 async function setup(admin,state){
  const {window,document}=parseHTML(fs.readFileSync(admin?'admin-planning.html':'planning-personale.html','utf8'));
  // linkedom non implementa il setter nativo di select.value e il dialog modale.
@@ -15,7 +18,7 @@ async function setup(admin,state){
  else if(params.action==='month')data=admin?{row:state.monthRows?.[params.month]??state.row,audit:[]}:{document:state.row?.pubblicato?Core.publicDocument(state.row.pubblicato,'matteo'):null,publishedAt:'2026-10-29T20:00:00Z'};
  else if(params.action==='save'||params.action==='publish'){state.row={...state.row,versione:(state.row?.versione||0)+1,bozza:Core.clone(params.document)};if(params.action==='publish')Object.assign(state.row,{pubblicato:Core.clone(params.document),pubblicato_versione:state.row.versione});data={row:state.row};}
  return {ok:true,json:async()=>Core.clone(data)};};
- const context={window,document,console,URL,URLSearchParams,Date,setTimeout,clearTimeout,MiroxSafe:{escapeHtml},MiroxApi:{fetch:request},Auth:{richiediAuth:async()=>({ruolo:admin?'admin':'operatore'})},MiroxUI:{confirm:async()=>true,prompt:async()=>null,alert:async()=>{}}};window.MiroxPlanning=Core;
+ const context={window,document,console,URL,URLSearchParams,Date:PlanningDate,setTimeout,clearTimeout,MiroxSafe:{escapeHtml},MiroxApi:{fetch:request},Auth:{richiediAuth:async()=>({ruolo:admin?'admin':'operatore'})},MiroxUI:{confirm:async()=>true,prompt:async()=>null,alert:async()=>{}}};window.MiroxPlanning=Core;
  vm.runInNewContext(fs.readFileSync('js/planning.js','utf8'),context);await settle();return {window,document,context};
 }
 (async()=>{
@@ -27,6 +30,13 @@ async function setup(admin,state){
  await click(document.querySelector('[data-day="2026-11-03"][data-employee="matteo"]'));assert.equal($('dayDialog').open,true);
  await click($('addAbsence'));let line=$('dayAbsences').firstElementChild;line.querySelector('[data-field=type]').value='malattia';line.querySelector('[data-field=duration]').value='hours';line.querySelector('[data-field=start]').value='10:00';line.querySelector('[data-field=end]').value='11:00';line.querySelector('[data-field=code]').value='CODICE-TEST';$('dayWorked').value='6';$('dayExtra').value='0.5';
  $('dayForm').dispatchEvent(new window.Event('submit',{cancelable:true}));await settle();assert.equal($('dayDialog').open,false);assert.equal($('dayError').textContent,'');
+ const cell=(date,employee='matteo')=>$('planningCalendar').querySelector(`[data-day="${date}"][data-employee="${employee}"]`).parentElement;
+ assert.equal(cell('2026-11-03').className,'planning-variation');
+ assert.equal(cell('2026-11-03','isabella').className,'');
+ assert.match(cell('2026-11-07').textContent,/09:00-12:30/);
+ assert.equal(cell('2026-11-07').className,'');
+ const hoursRow=$('hoursTable').querySelector('[data-day="2026-11-03"]').closest('tr');
+ assert.deepEqual([...hoursRow.children].map(c=>c.className),['','','planning-variation','planning-variation','','','planning-variation','']);
  await click($('saveMonth'));assert.equal(state.row.bozza.entries.find(e=>e.date==='2026-11-03'&&e.employeeId==='matteo').extraMinutes,30);
  await click(document.querySelector('[data-day="2026-11-09"][data-employee="matteo"]'));
  $('daySlots').value='8.00–13.00 / 14-18';$('dayOffsite').checked=true;$('dayDetails').value='Formazione - Via Roma 10\nSala <img src=x onerror=fail()>';$('dayNote').value='SOLO-ADMIN';
@@ -39,6 +49,19 @@ async function setup(admin,state){
  await click($('publishMonth'));assert.ok(state.row.pubblicato);
  await click(document.querySelector('[data-day="2026-11-04"][data-employee="matteo"]'));$('daySlots').value='12:30-09:30';$('dayForm').dispatchEvent(new window.Event('submit',{cancelable:true}));await settle();assert.ok($('dayError').textContent);$('dayDialog').close();
  const personal=await setup(false,state);const table=personal.document.getElementById('personalTable');assert.equal(table.querySelectorAll('tbody tr').length,30);assert.ok(table.textContent.includes('Assenza 1:00'));assert.ok(!table.textContent.includes('CODICE-TEST'));assert.ok(!table.textContent.includes('Vincenzo'));assert.ok(!table.textContent.includes('malattia'));assert.ok(table.textContent.includes('Formazione - Via Roma 10'));assert.ok(!table.textContent.includes('SOLO-ADMIN'));assert.equal(table.querySelector('img'),null);
+ assert.equal(table.querySelectorAll('td.planning-variation').length,2);
+ const oldConfig=Core.defaultConfig();oldConfig.employees[0].week[6][0][0]='09:30';
+ const legacy=Core.generate('2026-11',oldConfig,'matteo');
+ for(const day of legacy.entries) delete day.regularSlots;
+ const legacyState={row:{versione:10,pubblicato_versione:8,bozza:legacy,pubblicato:Core.clone(legacy)},requests:[]};
+ const repaired=await setup(true,legacyState),repairedDoc=repaired.document;
+ assert.match(repairedDoc.getElementById('planningStatus').textContent,/Sabati di Matteo corretti/);
+ assert.match(repairedDoc.querySelector('[data-day="2026-11-14"][data-employee="matteo"]').textContent,/^09:00-12:30$/);
+ assert.ok(!legacyState.requests.some(p=>p.action==='save'||p.action==='publish'));
+ repairedDoc.getElementById('saveMonth').dispatchEvent(new repaired.window.Event('click'));await settle();
+ assert.equal(legacyState.requests.filter(p=>p.action==='save').at(-1).version,10);
+ assert.equal(legacyState.row.pubblicato_versione,8);
+ assert.equal(legacyState.row.pubblicato.entries.find(e=>e.date==='2026-11-14'&&e.employeeId==='matteo').slots[0][0],'09:30');
  // La modifica del selettore non deve autorizzare la pubblicazione dei vecchi turni.
  const pendingState={row:{versione:5,pubblicato_versione:4,bozza:Core.generate('2026-11',Core.defaultConfig(),'matteo')},requests:[]};
  const pending=await setup(true,pendingState),pendingDoc=pending.document;

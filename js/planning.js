@@ -37,6 +37,11 @@
   function dayHeading(date){const holiday=Core.holiday(date);return `<strong>${esc(Core.WEEKDAYS[Core.weekday(date)])}</strong><span class="day-date">${esc(date.slice(8)+'/'+date.slice(5,7))}</span>${holiday?`<span class="holiday-label">${esc(holiday)}</span>`:''}`;}
   function monthLabel(value){return new Date(`${value}-01T12:00:00Z`).toLocaleDateString('it-IT',{month:'long',year:'numeric',timeZone:'Europe/Rome'});}
   function shiftLabel(day){return Core.formatSlots(Core.availableSlots(day))||(day.closed?'Chiusura':day.absences.length?'Assente':'Riposo');}
+  const variationCell = value => value ? ' class="planning-variation"' : '';
+  function calendarCell(day, employee) {
+    const change = Core.dayVariations(day,documentData,config);
+    return `<td${variationCell(change.planned || change.ordinary || change.extra)}><button class="shift-button" data-day="${esc(day.date)}" data-employee="${esc(employee.id)}" aria-label="Modifica ${esc(employee.name)} ${esc(dateLabel(day.date))}">${esc(shiftLabel(day))}${day.absences.length?`<small>${esc(day.absences.map(a=>a.type).join(', '))} · ${Core.hours(Core.absenceMinutes(day))}</small>`:''}${change.worked?`<small>Presenza ${Core.hours(day.workedMinutes)}</small>`:''}${day.offsite?'<small>Fuori negozio</small>':''}${day.extraMinutes?`<small>Extra ${Core.hours(day.extraMinutes)}</small>`:''}${day.details?`<small class="planning-details">${esc(day.details)}</small>`:''}</button></td>`;
+  }
   function publication(){
     const published=row?.pubblicato_versione;
     $('publicationState').classList.toggle('published',!!published&&!dirty&&published===row.versione);
@@ -56,20 +61,28 @@
       $('rotationHelp').textContent='Gli orari ricorrenti si applicano ai dipendenti presenti nel mese.';
       $('planningWarnings').textContent='Festività evidenziate. I turni già salvati sono conservati; controlla le eventuali chiusure.';
     }
-    $('planningCalendar').innerHTML=`<thead><tr><th>Giorno</th>${documentData.employees.map(e=>`<th>${esc(e.name)}</th>`).join('')}</tr></thead><tbody>${Core.dates(documentData.month).map(date=>`<tr class="${Core.weekday(date)===0||Core.holiday(date)?'nonworking':''}"><td>${dayHeading(date)}</td>${documentData.employees.map(e=>{const day=documentData.entries.find(d=>d.date===date&&d.employeeId===e.id);return `<td><button class="shift-button" data-day="${esc(date)}" data-employee="${esc(e.id)}" aria-label="Modifica ${esc(e.name)} ${esc(dateLabel(date))}">${esc(shiftLabel(day))}${day.absences.length?`<small>${esc(day.absences.map(a=>a.type).join(', '))} · ${Core.hours(Core.absenceMinutes(day))}</small>`:''}${day.offsite?'<small>Fuori negozio</small>':''}${day.extraMinutes?`<small>Extra ${Core.hours(day.extraMinutes)}</small>`:''}${day.details?`<small class="planning-details">${esc(day.details)}</small>`:''}</button></td>`;}).join('')}</tr>`).join('')}</tbody>`;
+    $('planningCalendar').innerHTML=`<thead><tr><th>Giorno</th>${documentData.employees.map(e=>`<th>${esc(e.name)}</th>`).join('')}</tr></thead><tbody>${Core.dates(documentData.month).map(date=>`<tr class="${Core.weekday(date)===0||Core.holiday(date)?'nonworking':''}"><td>${dayHeading(date)}</td>${documentData.employees.map(e=>calendarCell(documentData.entries.find(d=>d.date===date&&d.employeeId===e.id),e)).join('')}</tr>`).join('')}</tbody>`;
     options($('pdfEmployee'));options($('hoursEmployee'));publication();renderHours();
   }
   function renderHours(){
     if(!documentData)return;
     const id=$('hoursEmployee').value,s=Core.summary(documentData,id);
     $('hoursSummary').innerHTML=[['Previste',s.planned],['Ordinarie (anche stimate)',s.ordinary],['Straordinari',s.extra],['Ferie',s.ferie],['Permessi',s.permessi],['Malattia',s.malattia]].map(([label,n])=>`<div><span>${esc(label)}</span><strong>${Core.hours(n)}</strong></div>`).join('');
-    $('hoursTable').innerHTML=`<thead><tr>${['Giorno','Previste','Ordinarie','Extra','Ferie','Permessi','Malattia','Codice malattia'].map(t=>`<th>${t}</th>`).join('')}</tr></thead><tbody>${documentData.entries.filter(d=>d.employeeId===id).map(d=>{const planned=Core.slotMinutes(d.slots),ordinary=d.workedMinutes??planned-Core.absenceMinutes(d);return `<tr><td><button class="shift-button" data-day="${esc(d.date)}" data-employee="${esc(id)}">${esc(dateLabel(d.date))}</button></td><td>${Core.hours(planned)}</td><td>${Core.hours(ordinary)}${d.workedMinutes===null&&ordinary?'<small class="day-date">Da confermare</small>':''}</td><td>${Core.hours(d.extraMinutes)}</td>${Core.TYPES.map(t=>`<td>${Core.hours(Core.absenceMinutes(d,t))}</td>`).join('')}<td>${esc(d.absences.filter(a=>a.type==='malattia'&&a.code).map(a=>a.code).join(', '))}</td></tr>`;}).join('')}</tbody>`;
+    $('hoursTable').innerHTML=`<thead><tr>${['Giorno','Previste','Ordinarie','Extra','Ferie','Permessi','Malattia','Codice malattia'].map(t=>`<th>${t}</th>`).join('')}</tr></thead><tbody>${documentData.entries.filter(d=>d.employeeId===id).map(d=>{
+      const planned=Core.slotMinutes(d.slots),ordinary=d.workedMinutes??planned-Core.absenceMinutes(d);
+      const change=Core.dayVariations(d,documentData,config);
+      const absences=Core.TYPES.map(type=>{
+        const total=Core.absenceMinutes(d,type);
+        return `<td${variationCell(total)}>${Core.hours(total)}</td>`;
+      }).join('');
+      return `<tr><td><button class="shift-button" data-day="${esc(d.date)}" data-employee="${esc(id)}">${esc(dateLabel(d.date))}</button></td><td${variationCell(change.planned)}>${Core.hours(planned)}</td><td${variationCell(change.ordinary)}>${Core.hours(ordinary)}${d.workedMinutes===null&&ordinary?'<small class="day-date">Da confermare</small>':''}</td><td${variationCell(change.extra)}>${Core.hours(d.extraMinutes)}</td>${absences}<td>${esc(d.absences.filter(a=>a.type==='malattia'&&a.code).map(a=>a.code).join(', '))}</td></tr>`;
+    }).join('')}</tbody>`;
   }
   function renderPersonal(){
     $('personalContent').hidden=!documentData;
     if(!documentData){$('personalName').textContent='';$('personalTable').replaceChildren();return;}
     $('personalName').textContent=`${documentData.employees[0].name} · ${monthLabel(documentData.month)}`;
-    $('personalTable').innerHTML=`<thead><tr><th>Giorno</th><th>Orario</th><th>Indicazioni</th></tr></thead><tbody>${documentData.entries.map(d=>`<tr class="${Core.weekday(d.date)===0||Core.holiday(d.date)?'nonworking':''}"><td>${dayHeading(d.date)}</td><td>${esc(Core.formatSlots(d.slots)||'-')}</td><td class="planning-details">${esc([d.closed?'Chiusura':d.absentMinutes?`Assenza ${Core.hours(d.absentMinutes)}`:!d.slots.length?'Riposo':'',d.details].filter(Boolean).join('; '))}</td></tr>`).join('')}</tbody>`;
+    $('personalTable').innerHTML=`<thead><tr><th>Giorno</th><th>Orario</th><th>Indicazioni</th></tr></thead><tbody>${documentData.entries.map(d=>`<tr class="${Core.weekday(d.date)===0||Core.holiday(d.date)?'nonworking':''}"><td>${dayHeading(d.date)}</td><td${variationCell(d.hasVariation || d.absentMinutes || d.closed || d.details)}>${esc(Core.formatSlots(d.slots)||'-')}</td><td class="planning-details">${esc([d.closed?'Chiusura':d.absentMinutes?`Assenza ${Core.hours(d.absentMinutes)}`:!d.slots.length?'Riposo':'',d.details].filter(Boolean).join('; '))}</td></tr>`).join('')}</tbody>`;
   }
   async function loadConfig() {
     const data = await (await request({action:'config'})).json();
@@ -91,12 +104,14 @@
           throw new Error('Il planning ricevuto non corrisponde al mese richiesto o non è valido.');
         }
         // Documento e versione CAS cambiano insieme, solo dopo la validazione completa.
-        row = nextRow; documentData = nextDocument; dirty = !row;
+        const corrected = nextRow ? Core.correctNovemberMatteoSaturdays(nextDocument) : nextDocument;
+        row = nextRow; documentData = corrected; dirty = !row || corrected !== nextDocument;
         renderCalendar(); $('planningAudit').replaceChildren();
         for (const audit of data.audit) {
           const p=document.createElement('p');p.textContent=`${new Date(audit.created_at).toLocaleString('it-IT',{timeZone:'Europe/Rome'})} · ${audit.azione} · versione ${audit.versione}`;$('planningAudit').append(p);
         }
-        status(row ? `Mese caricato. ${row.pubblicato_at ? 'Ultima approvazione: '+new Date(row.pubblicato_at).toLocaleString('it-IT',{timeZone:'Europe/Rome'}) : 'Non ancora pubblicato ai dipendenti.'}` : 'Nuovo mese: scegli l’alternanza, controlla i turni e salva la bozza.');
+        if (corrected !== nextDocument) status('Sabati di Matteo corretti alle 09:00 nella bozza. Salva per conservarli o approva per condividerli.');
+        else status(row ? `Mese caricato. ${row.pubblicato_at ? 'Ultima approvazione: '+new Date(row.pubblicato_at).toLocaleString('it-IT',{timeZone:'Europe/Rome'}) : 'Non ancora pubblicato ai dipendenti.'}` : 'Nuovo mese: scegli l’alternanza, controlla i turni e salva la bozza.');
       } else {
         if (data.document && data.document.month !== value) throw new Error('Il planning ricevuto non corrisponde al mese richiesto.');
         documentData = data.document; renderPersonal();
