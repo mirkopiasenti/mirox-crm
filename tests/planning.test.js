@@ -4,7 +4,12 @@ const Core=require('../js/planning-core');
 const {handle}=require('../netlify/functions/gestisci-planning')._test;
 const {generatePdf}=require('../netlify/functions/_lib/planning-pdf');
 const ID=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
-const doc=()=>Core.generate('2026-11',Core.defaultConfig(),'matteo');
+function previousConfig(){
+  const config=Core.defaultConfig();
+  for(let wd=1;wd<=5;wd++) config.employees[0].week[wd][0]=['09:30','12:30'];
+  return config;
+}
+const doc=()=>Core.generate('2026-11',previousConfig(),'matteo');
 const entry=(d,date='2026-11-03',id='matteo')=>d.entries.find(e=>e.date===date&&e.employeeId===id);
 const absence=(extra={})=>({type:'permessi',fullDay:false,start:'10:00',end:'11:30',code:'',...extra});
 function fixture({admin=true,linked=true}={}){
@@ -50,7 +55,7 @@ test('alternanza segue le settimane anche se il mese inizia a metà settimana',(
   assert.equal(Core.slotMinutes(entry(d,'2026-12-05','vincenzo').slots),420);
 });
 test('rettifica novembre: allunga solo il sabato mattina ordinario di Matteo nelle bozze legacy',()=>{
-  const config=Core.defaultConfig();
+  const config=previousConfig();
   config.employees[0].week[6][0][0]='09:30';
   const legacy=Core.generate('2026-11',config,'matteo');
   for(const day of legacy.entries) delete day.regularSlots;
@@ -66,6 +71,31 @@ test('rettifica novembre: allunga solo il sabato mattina ordinario di Matteo nel
   assert.deepEqual(Core.validateDocument(corrected),corrected);
   const december=Core.generate('2026-12',config);
   assert.equal(Core.correctNovemberMatteoSaturdays(december),december);
+});
+test('Matteo: nuovo orario feriale, sabato da 210 minuti e rettifica selettiva della bozza di dicembre',()=>{
+  const config=Core.defaultConfig();
+  const january=Core.generate('2027-01',Core.operationalConfig(config,'2027-01'));
+  assert.deepEqual(entry(january,'2027-01-04').slots,[['09:00','12:00'],['15:30','19:30']]);
+  assert.deepEqual(entry(january,'2027-01-02').slots,[['09:00','12:30'],['15:30','19:00']]);
+  const old=Core.generate('2026-12',Core.operationalConfig(previousConfig(),'2026-12'));
+  entry(old,'2026-12-08').note='Nota da conservare';
+  entry(old,'2026-12-09').absences=[absence({start:'12:00',end:'12:30'})];
+  entry(old,'2026-12-10').slots=[['09:00','12:30'],['15:30','19:30']];
+  const before=Core.clone(old);
+  const corrected=Core.correctDecemberMatteoWeekdays(old);
+  assert.deepEqual(old,before);
+  assert.deepEqual(entry(corrected,'2026-12-07').slots,[['09:00','12:00'],['15:30','19:30']]);
+  assert.deepEqual(entry(corrected,'2026-12-07').regularSlots,entry(corrected,'2026-12-07').slots);
+  for(const date of ['2026-12-04','2026-12-05','2026-12-08','2026-12-09','2026-12-10']){
+    assert.equal(entry(corrected,date),entry(old,date));
+  }
+  assert.equal(entry(corrected,'2026-12-07','isabella'),entry(old,'2026-12-07','isabella'));
+  assert.deepEqual(Core.validateDocument(corrected),corrected);
+  assert.equal(Core.correctDecemberMatteoWeekdays(corrected),corrected);
+  assert.equal(Core.correctDecemberMatteoWeekdays(january),january);
+  const november=doc(), legacy=entry(november);
+  delete legacy.regularSlots;
+  assert.equal(Core.dayVariations(legacy,november,config).planned,false);
 });
 test('variazioni: confronta fasce, conserva riposi ordinari e mostra solo il segnale condivisibile al dipendente',()=>{
   const config=Core.defaultConfig(),d=doc();

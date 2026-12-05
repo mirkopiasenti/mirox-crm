@@ -62,6 +62,20 @@ async function setup(admin,state){
  assert.equal(legacyState.requests.filter(p=>p.action==='save').at(-1).version,10);
  assert.equal(legacyState.row.pubblicato_versione,8);
  assert.equal(legacyState.row.pubblicato.entries.find(e=>e.date==='2026-11-14'&&e.employeeId==='matteo').slots[0][0],'09:30');
+ const previousConfig=Core.defaultConfig();for(let wd=1;wd<=5;wd++)previousConfig.employees[0].week[wd][0]=['09:30','12:30'];
+ const december=Core.generate('2026-12',Core.operationalConfig(previousConfig,'2026-12'));
+ const decemberState={row:null,monthRows:{'2026-12':{versione:1,bozza:december}},requests:[]};
+ const current=await setup(true,decemberState),currentDoc=current.document;
+ currentDoc.getElementById('planningMonth').value='2026-12';
+ currentDoc.getElementById('loadMonth').dispatchEvent(new current.window.Event('click'));await settle();
+ assert.match(currentDoc.getElementById('planningStatus').textContent,/Mattine feriali di Matteo aggiornate/);
+ const decemberCell=date=>currentDoc.querySelector(`[data-day="2026-12-${date}"][data-employee="matteo"]`);
+ assert.match(decemberCell('07').textContent,/^09:00-12:00 /);
+ assert.match(decemberCell('04').textContent,/^09:30-12:30 /);
+ assert.match(decemberCell('05').textContent,/^09:00-12:30 /);
+ assert.equal(decemberCell('07').parentElement.className,'');
+ assert.equal(currentDoc.getElementById('saveMonth').disabled,false);
+ assert.ok(!decemberState.requests.some(p=>p.action==='save'||p.action==='publish'));
  // La modifica del selettore non deve autorizzare la pubblicazione dei vecchi turni.
  const pendingState={row:{versione:5,pubblicato_versione:4,bozza:Core.generate('2026-11',Core.defaultConfig(),'matteo')},requests:[]};
  const pending=await setup(true,pendingState),pendingDoc=pending.document;

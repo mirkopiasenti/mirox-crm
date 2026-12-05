@@ -1,6 +1,16 @@
 # Stato del lavoro — Mirox CRM
 
-Aggiornato:2026-12-04. Promemoria di ripresa; non autorizza push, attivazioni o ripresa di attività sospese. Dettagli tecnici in AGENTS/README/databaseREADME e nelle guide citate.
+Aggiornato:2026-12-05. Promemoria di ripresa; non autorizza push, attivazioni o ripresa di attività sospese. Dettagli tecnici in AGENTS/README/databaseREADME e nelle guide citate.
+
+## Personale, orario feriale di Matteo —05/12
+
+- Nuova fascia base 09:00–12:00 da lunedì a venerdì. Sabato 09:00–12:30. Verifica in sola lettura: configurazione personalizzata assente, novembre approvato, dicembre in bozza versione 1 con 19 giorni ordinari interessati dal 07/12. All’apertura di dicembre in Admin si aggiornano le fasce e il riferimento ricorrente della bozza, con salvataggio e approvazione esistenti.
+- Build e 933/933 test per i due cambi in copia isolata, otto test con loopback eseguiti separatamente. DOM Node verifica orari feriali e sabato, bozza senza scrittura automatica e assenza di falso avviso di variazione. Guide aggiornate.
+
+## Segnalazioni, allegati nel dettaglio —04/12, pronto in locale
+
+- Rilettura in sola lettura della segnalazione #630, ASK in Da gestire. Zero oggetti nella sua cartella privata, zero corrispondenze con l’ID nel bucket e link Drive assente. La vecchia intestazione mostrava comunque il nome generato della cartella.
+- Da gestire e Riepilogo mostrano una sezione Allegati comune, con file effettivi e relativo link Drive storico, testo per elenco vuoto e avviso distinto in caso di errore. Build e 932/932 test in copia isolata, otto test con loopback eseguiti separatamente. Aggiornati README, AGENTS e databaseREADME. Nessuna scrittura dati. Prossimo passo, pubblicazione su richiesta.
 
 ## Personale, sabati di Matteo e celle gialle —04/12, pubblicato
 
