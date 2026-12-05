@@ -2,11 +2,12 @@
 
 Aggiornato:2026-12-05. Promemoria di ripresa; non autorizza push, attivazioni o ripresa di attività sospese. Dettagli tecnici in AGENTS/README/databaseREADME e nelle guide citate.
 
-## Personale, mattine di Matteo —05/12, rettifica in corso
+## Personale, mattine di Matteo —05/12, rettifica pubblicata
 
 - La correzione richiesta dallo screenshot estende 09:00–12:00 a tutte le mattine ordinarie di dicembre, sabati compresi. La lettura della bozza versione 2 in produzione ha trovato 19 mattine già corrette, quattro mattine feriali e quattro sabati ancora con uscita 12:30. Le otto giornate da correggere sono prive di eccezioni. Tutte le 27 mattine ordinarie risultano 09:00–12:00 aprendo la bozza con la correzione.
 - Il primo rilascio `b7c78b4` aveva applicato la fascia ai soli feriali dal 07/12. CI `47501160715` verde Linux e Windows e Netlify `6b13d05f30b2c55e3ca66576` verificato insieme a Segnalazioni. Il salvataggio e l’approvazione restano azioni Admin.
 - Build e 933/933 test verdi in copia isolata, otto test con loopback eseguiti separatamente. DOM Node verifica tutte le mattine della bozza mista di dicembre, le fasce pomeridiane e il confronto storico.
+- Rettifica `49db316` su main, CI `47501784052` verde Linux e Windows, Netlify `6b13d22edee099f5b4702737` online. SHA, due pagine nelle varianti con e senza .html, tre asset e API 401 senza login verificati via HTTPS. Aprire dicembre in Admin per caricare la bozza corretta.
 
 ## Segnalazioni, allegati nel dettaglio —04/12, pubblicato il 05/12
 
