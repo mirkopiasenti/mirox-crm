@@ -2,15 +2,16 @@
 
 Aggiornato:2026-12-05. Promemoria di ripresa; non autorizza push, attivazioni o ripresa di attività sospese. Dettagli tecnici in AGENTS/README/databaseREADME e nelle guide citate.
 
-## Personale, orario feriale di Matteo —05/12
+## Personale, orario feriale di Matteo —05/12, pubblicato
 
 - Nuova fascia base 09:00–12:00 da lunedì a venerdì. Sabato 09:00–12:30. Verifica in sola lettura: configurazione personalizzata assente, novembre approvato, dicembre in bozza versione 1 con 19 giorni ordinari interessati dal 07/12. All’apertura di dicembre in Admin si aggiornano le fasce e il riferimento ricorrente della bozza, con salvataggio e approvazione esistenti.
 - Build e 933/933 test per i due cambi in copia isolata, otto test con loopback eseguiti separatamente. DOM Node verifica orari feriali e sabato, bozza senza scrittura automatica e assenza di falso avviso di variazione. Guide aggiornate.
+- Push su richiesta con `b7c78b4` su main, CI `47501160715` verde Linux e Windows, Netlify `6b13d05f30b2c55e3ca66576` online. SHA, due pagine Personale e Segnalazioni con e senza .html, tre asset identici alla build e tre API 401 senza sessione verificati via HTTPS. La rettifica del mese salvato entra in bozza all’apertura di dicembre in Admin.
 
-## Segnalazioni, allegati nel dettaglio —04/12, pronto in locale
+## Segnalazioni, allegati nel dettaglio —04/12, pubblicato il 05/12
 
 - Rilettura in sola lettura della segnalazione #630, ASK in Da gestire. Zero oggetti nella sua cartella privata, zero corrispondenze con l’ID nel bucket e link Drive assente. La vecchia intestazione mostrava comunque il nome generato della cartella.
-- Da gestire e Riepilogo mostrano una sezione Allegati comune, con file effettivi e relativo link Drive storico, testo per elenco vuoto e avviso distinto in caso di errore. Build e 932/932 test in copia isolata, otto test con loopback eseguiti separatamente. Aggiornati README, AGENTS e databaseREADME. Nessuna scrittura dati. Prossimo passo, pubblicazione su richiesta.
+- Da gestire e Riepilogo mostrano una sezione Allegati comune, con file effettivi e relativo link Drive storico, testo per elenco vuoto e avviso distinto in caso di errore. Aggiornati README, AGENTS e databaseREADME. Nessuna scrittura dati. Commit `cf08370` pubblicato insieme a Personale con il deploy verificato sopra.
 
 ## Personale, sabati di Matteo e celle gialle —04/12, pubblicato
 
