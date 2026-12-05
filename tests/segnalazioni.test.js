@@ -62,7 +62,7 @@ function fixture({ profile = { id: 'synthetic', nome: 'Vincenzo', attivo: true }
     calls.push({ api: url, body });
     return { ok: true, json: async () => ({ id: 999 }) };
   } };
-  const context = vm.createContext({ window, document, Auth: auth, console, URLSearchParams, crypto: { randomUUID }, setTimeout: fn => { timers.set(++timerId, fn); return timerId; }, clearTimeout: id => timers.delete(id) });
+  const context = vm.createContext({ window, document, Auth: auth, console, URL, URLSearchParams, crypto: { randomUUID }, setTimeout: fn => { timers.set(++timerId, fn); return timerId; }, clearTimeout: id => timers.delete(id) });
   vm.runInContext(fs.readFileSync(require.resolve('../js/mirox-safe.js'), 'utf8'), context);
   context.MiroxSafe = window.MiroxSafe;
   vm.runInContext(fs.readFileSync(require.resolve('../js/anagrafica-helper.js'), 'utf8'), context);
@@ -175,6 +175,42 @@ test('Segnalazioni: Da gestire comprende nuove richieste e i due stati storici, 
   assert.equal(f.nodes.cntGest.textContent, '3');
   assert.equal((f.nodes.tbGest.innerHTML.match(/>Da gestire<\/span>/g) || []).length, 3);
   assert.doesNotMatch(f.nodes.tbGest.innerHTML, /Assegnata|In attesa Assegnazione/);
+});
+test('Segnalazioni: i dettagli distinguono allegati presenti, elenco vuoto ed errore di lettura', async () => {
+  const row = { id: 630, gestione_pratica: 'ASK', stato: 'Da gestire', ragione_sociale: 'Cliente sintetico' };
+  let risposta = { data: [] };
+  const f = fixture({ storageList: path => {
+    assert.equal(path, 'segnalazione_630');
+    return risposta;
+  } });
+  await f.ready();
+  f.context.row = row;
+  f.run('dataGest=[row];dataRiep=[row]');
+  for (const [open, bodyId] of [['openGest', 'modalGestBody'], ['openRiep', 'modalRiepBody']]) {
+    risposta = { data: [{name:'.emptyFolderPlaceholder',metadata:{}}, {name:'sottocartella',metadata:null}] };
+    await f.context[open](row.id);
+    const body = f.nodes[bodyId];
+    assert.match(body.innerHTML, /class="section-divider">Allegati</);
+    assert.match(body.innerHTML, /Nessun allegato presente/);
+    assert.doesNotMatch(body.innerHTML, /File —|Segnalazione_630|js-storage-file/);
+    risposta = { error: new Error('Dettaglio riservato') };
+    await f.context[open](row.id);
+    assert.match(body.innerHTML, /Impossibile caricare gli allegati/);
+    assert.doesNotMatch(body.innerHTML, /Nessun allegato presente|Dettaglio riservato/);
+    risposta = { data: [{name:'Documento <prova>.pdf',metadata:{}}] };
+    await f.context[open](row.id);
+    assert.match(body.innerHTML, /data-storage-path="segnalazione_630\/Documento &lt;prova&gt;\.pdf"/);
+    assert.doesNotMatch(body.innerHTML, /Nessun allegato presente|Impossibile caricare/);
+  }
+  row.link_cartella_drive = 'https://drive.google.com/drive/folders/prova';
+  risposta = { data: [] };
+  await f.context.openGest(row.id);
+  assert.match(f.nodes.modalGestBody.innerHTML, /Drive \(legacy\)/);
+  assert.doesNotMatch(f.nodes.modalGestBody.innerHTML, /Nessun allegato presente/);
+  row.link_cartella_drive = 'javascript:example()';
+  await f.context.openRiep(row.id);
+  assert.match(f.nodes.modalRiepBody.innerHTML, /Nessun allegato presente/);
+  assert.doesNotMatch(f.nodes.modalRiepBody.innerHTML, /javascript:|Drive \(legacy\)/);
 });
 test('Segnalazioni: colonne, dettagli e filtri usano l’autore originale, mai il precedente assegnatario', async () => {
   const rows = [

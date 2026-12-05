@@ -103,6 +103,8 @@ verdi. Pubblicato13/11 con `637643a`, CI `43409260251` Linux/Windows verde (775t
 
 Segnalazioni12/11, Da gestire: riusa i campi esistenti. ASK salva `azione_eseguita=ASK`, numero non vuoto, tipo iniziale e note; Angel salva `azione_eseguita=Angel`, note e valori ASK nulli. Entrambi impostano Segnalazione in Corso e data apertura per comparire nel Riepilogo. Interna negozio conserva i valori e stati precedenti. Nessuna nuova colonna, stato, migration, constraint, trigger o email; nessuna riscrittura dello storico.
 
+Allegati Segnalazioni 04/12. I dettagli leggono gli oggetti della cartella `segnalazione_<id>` nel bucket privato `segnalazioni-files` e l’eventuale link storico già salvato. Una risposta Storage in errore mostra un avviso distinto dall’elenco vuoto. Schema e policy restano quelli esistenti.
+
 Segnalazioni12/11, classificazione all’inserimento: valori nuovi di `gestione_pratica` Angel/ASK/Interna negozio e sottotipo ASK nel campo gia esistente `tipo_ask` (null fuori ASK). Nessuna modifica schema, CHECK, RLS, RPC o bucket; i PDF restano negli stessi path `modelli/disdetta` e `modelli/comportamento-scorretto`. Nessuna riscrittura dei valori storici; le nuove scelte sono salvate solo all’invio di nuove segnalazioni.
 
 Segnalazioni 22/11. `segnalazioni.gestione_pratica` è testuale e accetta anche `Disattivazione Più Sicuri`. Le nuove segnalazioni con questa scelta salvano `tipo_ask` a null. Tre pratiche in Da gestire sono state riclassificate in produzione il 22/11 con un aggiornamento atomico del campo e il normale timestamp di modifica. La rilettura ha verificato lo stato e tutti gli altri campi. Nessuna migration.

@@ -326,8 +326,8 @@ test('Segnalazioni valida i link Drive legacy e codifica la cronologia note', ()
     'utf8'
   );
 
-  assert.match(source, /const legacyDriveHtml=driveLink\(r\.link_cartella_drive\)/);
-  assert.match(source, /\$\{fHtml\}\$\{legacyDriveHtml\}/);
+  assert.match(source, /driveLink\(r\.link_cartella_drive\)/);
+  assert.match(source, /MiroxSafe\.safeUrl\(raw,\{allowRelative:false\}\)/);
   assert.match(source, /\$\{esc\(m&&m\.timestamp\)\}/);
   assert.match(source, /\$\{esc\(m&&m\.message\)\}/);
   assert.doesNotMatch(source, /href="\$\{r\.link_cartella_drive\}"/);
