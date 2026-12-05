@@ -131,8 +131,10 @@ test('variazioni: confronta fasce, conserva riposi ordinari e mostra solo il seg
   assert.deepEqual(Core.validateDocument(d),Core.clone(d));
   delete tuesday.regularSlots;
   assert.equal(flags(tuesday).planned,true);
-  tuesday.slots=[];tuesday.closed=true;
-  assert.equal(flags(tuesday).shared,true);
+  Object.assign(tuesday,{slots:[],closed:true,offsite:true,extraMinutes:30,details:'Chiusura di prova'});
+  assert.deepEqual(flags(tuesday),{planned:false,ordinary:false,worked:false,extra:false,shared:false});
+  assert.equal(Core.publicDocument(d,'matteo',config).entries[2].hasVariation,false);
+  assert.equal(Core.summary(d,'matteo').extra,60);
 });
 test('configurazione: nessun Francesca, niente riuso nomi/account, fine rapporto conserva storico',()=>{
   const c=Core.defaultConfig();assert.deepEqual(c.employees.map(e=>e.name),['Matteo','Vincenzo','Isabella']);
@@ -264,12 +266,12 @@ test('PDF personale indica le mezze giornate previste di Matteo e Vincenzo e con
   entry(d,'2026-11-02').absences=[absence({start:'16:00',end:'17:00'})];
   entry(d,'2026-11-03').absences=[absence({start:'09:30',end:'12:30'})];
   entry(d,'2026-11-14').absences=[absence({type:'ferie',fullDay:true,start:null,end:null})];
-  Object.assign(entry(d,'2026-11-28'),{closed:true,slots:[]});
+  Object.assign(entry(d,'2026-11-28'),{closed:true,slots:[],details:'Chiusura di prova'});
   entry(d,'2026-11-30').slots=[['09:00','18:00']];
   const text=await textOf(d,'matteo');
   assert.equal((text.match(/Mezza giornata/g)||[]).length,2);
   assert.match(text,/Mezza giornata; Assenza 1:00/);
-  assert.match(text,/Assenza 3:00/);assert.match(text,/Chiusura/);assert.match(text,/Riposo/);
+  assert.match(text,/Assenza 3:00/);assert.match(text,/Sabato 28\/11\s+-\s+Domenica/);assert.doesNotMatch(text,/Chiusura/);assert.match(text,/Riposo/);
 });
 
 test('PDF collettivo con piu dipendenti e nomi lunghi resta nei margini di stampa', async()=>{

@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const printable = value => String(value).replace(/\s+/g, ' ');
 
 function personalIndications(day) {
-  if (day.closed) return ['Chiusura', day.details].filter(Boolean).join('; ');
+  if (day.closed) return '';
   if (!day.slots.length) return ['Riposo', day.details].filter(Boolean).join('; ');
   const available = Core.availableSlots(day);
   const halfDay = ['matteo', 'vincenzo'].includes(day.employeeId) && available.length > 0
@@ -89,7 +89,7 @@ async function generatePdf(input, { type = 'personal', employeeId, draft = true,
       const changes = days.map(day => Core.dayVariations(day, data, config));
       let values, highlighted;
       if (type === 'collective') {
-        values = [dayLabel, ...days.map(d => Core.formatSlots(Core.availableSlots(d)) || (d.absences.length ? 'Assente' : d.closed ? 'Chiusura' : 'Riposo'))];
+        values = [dayLabel, ...days.map(d => d.closed ? '-' : Core.formatSlots(Core.availableSlots(d)) || (d.absences.length ? 'Assente' : 'Riposo'))];
         highlighted = [false, ...changes.map(change => change.shared)];
       } else if (type === 'personal') {
         values = [dayLabel, Core.formatSlots(Core.availableSlots(days[0])) || '-', personalIndications(days[0])];
@@ -97,7 +97,8 @@ async function generatePdf(input, { type = 'personal', employeeId, draft = true,
       } else {
         const d = days[0], planned = Core.slotMinutes(d.slots), ordinary = d.workedMinutes ?? planned - Core.absenceMinutes(d);
         const absences = Core.TYPES.map(t => Core.absenceMinutes(d, t));
-        values = [dayLabel, Core.hours(planned), `${Core.hours(ordinary)}${d.workedMinutes === null && ordinary ? ' S' : ''}`, Core.hours(d.extraMinutes), ...absences.map(Core.hours), d.absences.filter(a => a.type === 'malattia' && a.code).map(a => a.code).join(', ')];
+        const ordinaryLabel = `${Core.hours(ordinary)}${d.workedMinutes === null && ordinary ? ' S' : ''}`;
+        values = [dayLabel, d.closed ? '-' : Core.hours(planned), d.closed ? '-' : ordinaryLabel, Core.hours(d.extraMinutes), ...absences.map(Core.hours), d.absences.filter(a => a.type === 'malattia' && a.code).map(a => a.code).join(', ')];
         highlighted = [false, changes[0].planned, changes[0].ordinary, changes[0].extra, ...absences];
       }
       values = values.map(printable);

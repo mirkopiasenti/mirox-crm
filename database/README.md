@@ -440,6 +440,8 @@ Rilascio completato31/10: codice `f9b6476`, CI41201937570 e Netlify
 
 ## Planning personale — migration applicata production29/10/2026
 
+Chiusure dal 05/12/2026. Il rendering usa il flag `closed` già presente nei documenti JSONB per mostrare il trattino. Nessuna migration o riscrittura di dati.
+
 Rettifica del 05/12/2026. Il fallback applicativo per la configurazione di Matteo usa la fascia 09:00–12:00 da lunedì a sabato. Le fasce ordinarie di tutto dicembre sono aggiornate nella bozza UI dal 1° del mese e persistono con la RPC versionata di salvataggio o approvazione. Nessuna migration.
 
 Rettifica del 04/12/2026. La nuova fascia base di Matteo si usa come fallback in assenza di configurazione salvata. I nuovi giorni possono conservare `regularSlots` nel JSONB per il confronto con le fasce ricorrenti. I documenti precedenti rimangono validi e usano la configurazione disponibile come riferimento. La rettifica dei sabati ordinari di novembre è proposta nella bozza Admin e segue versionamento, audit e approvazione esistenti. Solo lettura di produzione per la diagnosi, nessuna migrazione o scrittura diretta.

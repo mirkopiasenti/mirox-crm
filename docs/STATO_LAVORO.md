@@ -2,6 +2,11 @@
 
 Aggiornato:2026-12-05. Promemoria di ripresa; non autorizza push, attivazioni o ripresa di attività sospese. Dettagli tecnici in AGENTS/README/databaseREADME e nelle guide citate.
 
+## Personale, chiusure con trattino —05/12
+
+- La casella dell’orario delle giornate chiuse mostra solo `-` con lo sfondo normale nel calendario Admin, nella vista personale e nei PDF. Previste e Ordinarie della scheda ore mostrano il trattino e le ore extra registrate conservano il proprio valore. Il nome della festività resta associato al giorno.
+- Build e 933/933 test verdi in copia isolata, otto test con loopback eseguiti separatamente. DOM Node verifica il salvataggio del flag e la resa in calendario, schede ore e vista personale. Verificate quattro pagine PDF sintetiche con Natale e Santo Stefano chiusi e permesso il giorno precedente.
+
 ## Personale, mattine di Matteo —05/12, rettifica pubblicata
 
 - La correzione richiesta dallo screenshot estende 09:00–12:00 a tutte le mattine ordinarie di dicembre, sabati compresi. La lettura della bozza versione 2 in produzione ha trovato 19 mattine già corrette, quattro mattine feriali e quattro sabati ancora con uscita 12:30. Le otto giornate da correggere sono prive di eccezioni. Tutte le 27 mattine ordinarie risultano 09:00–12:00 aprendo la bozza con la correzione.

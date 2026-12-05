@@ -36,11 +36,13 @@
   function dateLabel(date){return `${Core.WEEKDAYS[Core.weekday(date)]} ${date.slice(8)}/${date.slice(5,7)}`;}
   function dayHeading(date){const holiday=Core.holiday(date);return `<strong>${esc(Core.WEEKDAYS[Core.weekday(date)])}</strong><span class="day-date">${esc(date.slice(8)+'/'+date.slice(5,7))}</span>${holiday?`<span class="holiday-label">${esc(holiday)}</span>`:''}`;}
   function monthLabel(value){return new Date(`${value}-01T12:00:00Z`).toLocaleDateString('it-IT',{month:'long',year:'numeric',timeZone:'Europe/Rome'});}
-  function shiftLabel(day){return Core.formatSlots(Core.availableSlots(day))||(day.closed?'Chiusura':day.absences.length?'Assente':'Riposo');}
   const variationCell = value => value ? ' class="planning-variation"' : '';
   function calendarCell(day, employee) {
+    const button = `<button class="shift-button" data-day="${esc(day.date)}" data-employee="${esc(employee.id)}" aria-label="Modifica ${esc(employee.name)} ${esc(dateLabel(day.date))}">`;
+    if (day.closed) return `<td>${button}-</button></td>`;
     const change = Core.dayVariations(day,documentData,config);
-    return `<td${variationCell(change.planned || change.ordinary || change.extra)}><button class="shift-button" data-day="${esc(day.date)}" data-employee="${esc(employee.id)}" aria-label="Modifica ${esc(employee.name)} ${esc(dateLabel(day.date))}">${esc(shiftLabel(day))}${day.absences.length?`<small>${esc(day.absences.map(a=>a.type).join(', '))} · ${Core.hours(Core.absenceMinutes(day))}</small>`:''}${change.worked?`<small>Presenza ${Core.hours(day.workedMinutes)}</small>`:''}${day.offsite?'<small>Fuori negozio</small>':''}${day.extraMinutes?`<small>Extra ${Core.hours(day.extraMinutes)}</small>`:''}${day.details?`<small class="planning-details">${esc(day.details)}</small>`:''}</button></td>`;
+    const shift = Core.formatSlots(Core.availableSlots(day)) || (day.absences.length ? 'Assente' : 'Riposo');
+    return `<td${variationCell(change.planned || change.ordinary || change.extra)}>${button}${esc(shift)}${day.absences.length?`<small>${esc(day.absences.map(a=>a.type).join(', '))} · ${Core.hours(Core.absenceMinutes(day))}</small>`:''}${change.worked?`<small>Presenza ${Core.hours(day.workedMinutes)}</small>`:''}${day.offsite?'<small>Fuori negozio</small>':''}${day.extraMinutes?`<small>Extra ${Core.hours(day.extraMinutes)}</small>`:''}${day.details?`<small class="planning-details">${esc(day.details)}</small>`:''}</button></td>`;
   }
   function publication(){
     const published=row?.pubblicato_versione;
@@ -75,14 +77,19 @@
         const total=Core.absenceMinutes(d,type);
         return `<td${variationCell(total)}>${Core.hours(total)}</td>`;
       }).join('');
-      return `<tr><td><button class="shift-button" data-day="${esc(d.date)}" data-employee="${esc(id)}">${esc(dateLabel(d.date))}</button></td><td${variationCell(change.planned)}>${Core.hours(planned)}</td><td${variationCell(change.ordinary)}>${Core.hours(ordinary)}${d.workedMinutes===null&&ordinary?'<small class="day-date">Da confermare</small>':''}</td><td${variationCell(change.extra)}>${Core.hours(d.extraMinutes)}</td>${absences}<td>${esc(d.absences.filter(a=>a.type==='malattia'&&a.code).map(a=>a.code).join(', '))}</td></tr>`;
+      return `<tr><td><button class="shift-button" data-day="${esc(d.date)}" data-employee="${esc(id)}">${esc(dateLabel(d.date))}</button></td><td${variationCell(change.planned)}>${d.closed?'-':Core.hours(planned)}</td><td${variationCell(change.ordinary)}>${d.closed?'-':Core.hours(ordinary)}${d.workedMinutes===null&&ordinary?'<small class="day-date">Da confermare</small>':''}</td><td${variationCell(change.extra)}>${Core.hours(d.extraMinutes)}</td>${absences}<td>${esc(d.absences.filter(a=>a.type==='malattia'&&a.code).map(a=>a.code).join(', '))}</td></tr>`;
     }).join('')}</tbody>`;
   }
   function renderPersonal(){
     $('personalContent').hidden=!documentData;
     if(!documentData){$('personalName').textContent='';$('personalTable').replaceChildren();return;}
     $('personalName').textContent=`${documentData.employees[0].name} · ${monthLabel(documentData.month)}`;
-    $('personalTable').innerHTML=`<thead><tr><th>Giorno</th><th>Orario</th><th>Indicazioni</th></tr></thead><tbody>${documentData.entries.map(d=>`<tr class="${Core.weekday(d.date)===0||Core.holiday(d.date)?'nonworking':''}"><td>${dayHeading(d.date)}</td><td${variationCell(d.hasVariation || d.absentMinutes || d.closed || d.details)}>${esc(Core.formatSlots(d.slots)||'-')}</td><td class="planning-details">${esc([d.closed?'Chiusura':d.absentMinutes?`Assenza ${Core.hours(d.absentMinutes)}`:!d.slots.length?'Riposo':'',d.details].filter(Boolean).join('; '))}</td></tr>`).join('')}</tbody>`;
+    $('personalTable').innerHTML=`<thead><tr><th>Giorno</th><th>Orario</th><th>Indicazioni</th></tr></thead><tbody>${documentData.entries.map(d=>{
+      const day = `<tr class="${Core.weekday(d.date)===0||Core.holiday(d.date)?'nonworking':''}"><td>${dayHeading(d.date)}</td>`;
+      if (d.closed) return `${day}<td>-</td><td></td></tr>`;
+      const indications = [d.absentMinutes?`Assenza ${Core.hours(d.absentMinutes)}`:!d.slots.length?'Riposo':'',d.details].filter(Boolean).join('; ');
+      return `${day}<td${variationCell(d.hasVariation || d.absentMinutes || d.details)}>${esc(Core.formatSlots(d.slots)||'-')}</td><td class="planning-details">${esc(indications)}</td></tr>`;
+    }).join('')}</tbody>`;
   }
   async function loadConfig() {
     const data = await (await request({action:'config'})).json();

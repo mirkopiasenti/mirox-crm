@@ -204,6 +204,7 @@
     }, {planned:0, ordinary:0, extra:0, ferie:0, permessi:0, malattia:0, pending:0});
   }
   function dayVariations(day, document, config) {
+    if (day.closed) return {planned:false, ordinary:false, worked:false, extra:false, shared:false};
     const employee = config.employees.find(e => e.id === day.employeeId);
     let regular = day.regularSlots ?? (employee && recurringSlots(day.date, employee, document.firstMondayOff));
     if (!day.regularSlots && day.employeeId === 'matteo' && document.month < MATTEO_STANDARD_MONTH
@@ -211,7 +212,7 @@
       const historicalMorning = weekday(day.date) === 6 ? PREVIOUS_MATTEO_SATURDAY_MORNING : PREVIOUS_MATTEO_WEEKDAY_MORNING;
       regular = [historicalMorning,...regular.slice(1)];
     }
-    const planned = day.closed || !!regular && formatSlots(day.slots) !== formatSlots(regular);
+    const planned = !!regular && formatSlots(day.slots) !== formatSlots(regular);
     const absent = absenceMinutes(day);
     const worked = day.workedMinutes !== null && day.workedMinutes !== slotMinutes(day.slots) - absent;
     return {planned:planned || day.offsite || !!day.details, ordinary:planned || absent > 0 || worked, worked,
