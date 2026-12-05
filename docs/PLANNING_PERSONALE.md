@@ -21,7 +21,7 @@ Il sabato mattina di Matteo va dalle 09:00 alle 12:30, pari a 3:30. Il sabato in
 
 Nel calendario la sola casella del dipendente diventa giallo fluo con variazioni di turno, ferie, permessi, malattia, chiusure, fuori negozio, dettagli condivisi, presenza effettiva diversa o straordinari. La presenza effettiva diversa compare sotto l’orario. Nelle schede ore e nel relativo PDF si colorano i valori interessati. Il planning personale e i PDF di planning mostrano l’evidenziazione delle variazioni condivisibili. I riposi ordinari e le mezze giornate previste dall’alternanza mantengono lo stile normale. Il riferimento settimanale viene salvato con i turni nuovi e per i documenti legacy è ricavato dalla configurazione disponibile.
 
-Dal 05/12/2026 lo standard feriale di Matteo è 09:00–12:00 e 15:30–19:30. Aprendo dicembre già salvato, i turni ordinari da lunedì 7 ancora conformi alla vecchia settimana si aggiornano nella bozza, con salvataggio e approvazione separati. La fascia del sabato è 09:00–12:30, più il pomeriggio se previsto.
+Da dicembre 2026 la mattina standard di Matteo è 09:00–12:00 da lunedì a sabato. Aprendo dicembre già salvato, le mattine ordinarie ancora conformi al vecchio riferimento si aggiornano nella bozza dal 1° del mese, con salvataggio e approvazione separati. I pomeriggi conservano le fasce già previste, 15:30–19:30 nei feriali e 15:30–19:00 il sabato nel modello base. La fascia di 3:30 descritta sopra vale per la correzione di novembre.
 
 ## Disponibilita call center — rilascio04/11/2026
 

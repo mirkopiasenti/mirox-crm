@@ -10,9 +10,10 @@
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   const clone = value => JSON.parse(JSON.stringify(value));
   const fail = message => { throw new Error(message); };
-  const MATTEO_MORNING_FROM = '2026-12-05';
-  const MATTEO_WEEKDAY_MORNING = ['09:00','12:00'];
+  const MATTEO_STANDARD_MONTH = '2026-12';
+  const MATTEO_MORNING = ['09:00','12:00'];
   const PREVIOUS_MATTEO_WEEKDAY_MORNING = ['09:30','12:30'];
+  const PREVIOUS_MATTEO_SATURDAY_MORNING = ['09:00','12:30'];
   function month(value) {
     if (!/^20\d{2}-(0[1-9]|1[0-2])$/.test(value || '') || value < '2026-11') fail('Mese non valido: si parte da novembre 2026');
     return value;
@@ -61,7 +62,7 @@
     const schedule = (morning, afternoon, saturday) => [[], ...Array.from({length: 5}, () => [morning, afternoon]), saturday];
     return { employees: [
       { id: 'matteo', name: 'Matteo', profileId: null, contractMinutes: 2400, from: '2026-11', until: null,
-        week: schedule([...MATTEO_WEEKDAY_MORNING], ['15:30','19:30'], [['09:00','12:30'],['15:30','19:00']]) },
+        week: schedule([...MATTEO_MORNING], ['15:30','19:30'], [[...MATTEO_MORNING],['15:30','19:00']]) },
       { id: 'vincenzo', name: 'Vincenzo', profileId: null, contractMinutes: 2400, from: '2026-11', until: null,
         week: schedule(['09:00','12:00'], ['15:30','19:30'], [['09:00','12:30'],['15:30','19:00']]) },
       { id: 'isabella', name: 'Isabella', profileId: null, contractMinutes: 1800, from: '2026-11', until: null,
@@ -205,9 +206,10 @@
   function dayVariations(day, document, config) {
     const employee = config.employees.find(e => e.id === day.employeeId);
     let regular = day.regularSlots ?? (employee && recurringSlots(day.date, employee, document.firstMondayOff));
-    if (!day.regularSlots && day.employeeId === 'matteo' && day.date < MATTEO_MORNING_FROM
-      && ![0,6].includes(weekday(day.date)) && regular?.[0]?.join('-') === MATTEO_WEEKDAY_MORNING.join('-')) {
-      regular = [PREVIOUS_MATTEO_WEEKDAY_MORNING,...regular.slice(1)];
+    if (!day.regularSlots && day.employeeId === 'matteo' && document.month < MATTEO_STANDARD_MONTH
+      && regular?.[0]?.join('-') === MATTEO_MORNING.join('-')) {
+      const historicalMorning = weekday(day.date) === 6 ? PREVIOUS_MATTEO_SATURDAY_MORNING : PREVIOUS_MATTEO_WEEKDAY_MORNING;
+      regular = [historicalMorning,...regular.slice(1)];
     }
     const planned = day.closed || !!regular && formatSlots(day.slots) !== formatSlots(regular);
     const absent = absenceMinutes(day);
@@ -230,17 +232,16 @@
     });
     return changed ? {...document, entries} : document;
   }
-  function correctDecemberMatteoWeekdays(document) {
-    if (document.month !== '2026-12') return document;
-    const previous = formatSlots([PREVIOUS_MATTEO_WEEKDAY_MORNING,['15:30','19:30']]);
+  function correctDecemberMatteoMornings(document) {
+    if (document.month !== MATTEO_STANDARD_MONTH) return document;
     let changed = false;
     const entries = document.entries.map(day => {
-      if (day.employeeId !== 'matteo' || day.date < MATTEO_MORNING_FROM || [0,6].includes(weekday(day.date))
-        || hasDayExceptions(day) || formatSlots(day.slots) !== previous
-        || formatSlots(day.regularSlots || []) !== previous) return day;
-      const corrected = [[...MATTEO_WEEKDAY_MORNING], ...day.slots.slice(1)];
+      const wd = weekday(day.date);
+      if (day.employeeId !== 'matteo' || wd === 0 || hasDayExceptions(day)) return day;
+      const previousMorning = (wd === 6 ? PREVIOUS_MATTEO_SATURDAY_MORNING : PREVIOUS_MATTEO_WEEKDAY_MORNING).join('-');
+      if (day.slots[0]?.join('-') !== previousMorning || day.regularSlots?.[0]?.join('-') !== previousMorning) return day;
       changed = true;
-      return {...day, slots:corrected, regularSlots:clone(corrected)};
+      return {...day, slots:[[...MATTEO_MORNING],...day.slots.slice(1)], regularSlots:[[...MATTEO_MORNING],...day.regularSlots.slice(1)]};
     });
     return changed ? {...document, entries} : document;
   }
@@ -259,5 +260,5 @@
     easter.setUTCDate(easter.getUTCDate()+1);
     return easter.toISOString().slice(0,10) === date ? 'Lunedì dell’Angelo' : '';
   }
-  return {TYPES,WEEKDAYS,UUID,clone,month,dates,weekday,minutes,hours,slots,parseSlots,formatSlots,slotMinutes,defaultConfig,validateConfig,isOperationalEmployee,operationalConfig,operationalDocument,preserveArchived,requiresRotation,generate,validateDocument,absenceMinutes,availableSlots,summary,dayVariations,correctNovemberMatteoSaturdays,correctDecemberMatteoWeekdays,publicDocument,holiday};
+  return {TYPES,WEEKDAYS,UUID,clone,month,dates,weekday,minutes,hours,slots,parseSlots,formatSlots,slotMinutes,defaultConfig,validateConfig,isOperationalEmployee,operationalConfig,operationalDocument,preserveArchived,requiresRotation,generate,validateDocument,absenceMinutes,availableSlots,summary,dayVariations,correctNovemberMatteoSaturdays,correctDecemberMatteoMornings,publicDocument,holiday};
 });

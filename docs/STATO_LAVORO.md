@@ -2,11 +2,11 @@
 
 Aggiornato:2026-12-05. Promemoria di ripresa; non autorizza push, attivazioni o ripresa di attività sospese. Dettagli tecnici in AGENTS/README/databaseREADME e nelle guide citate.
 
-## Personale, orario feriale di Matteo —05/12, pubblicato
+## Personale, mattine di Matteo —05/12, rettifica in corso
 
-- Nuova fascia base 09:00–12:00 da lunedì a venerdì. Sabato 09:00–12:30. Verifica in sola lettura: configurazione personalizzata assente, novembre approvato, dicembre in bozza versione 1 con 19 giorni ordinari interessati dal 07/12. All’apertura di dicembre in Admin si aggiornano le fasce e il riferimento ricorrente della bozza, con salvataggio e approvazione esistenti.
-- Build e 933/933 test per i due cambi in copia isolata, otto test con loopback eseguiti separatamente. DOM Node verifica orari feriali e sabato, bozza senza scrittura automatica e assenza di falso avviso di variazione. Guide aggiornate.
-- Push su richiesta con `b7c78b4` su main, CI `47501160715` verde Linux e Windows, Netlify `6b13d05f30b2c55e3ca66576` online. SHA, due pagine Personale e Segnalazioni con e senza .html, tre asset identici alla build e tre API 401 senza sessione verificati via HTTPS. La rettifica del mese salvato entra in bozza all’apertura di dicembre in Admin.
+- La correzione richiesta dallo screenshot estende 09:00–12:00 a tutte le mattine ordinarie di dicembre, sabati compresi. La lettura della bozza versione 2 in produzione ha trovato 19 mattine già corrette, quattro mattine feriali e quattro sabati ancora con uscita 12:30. Le otto giornate da correggere sono prive di eccezioni. Tutte le 27 mattine ordinarie risultano 09:00–12:00 aprendo la bozza con la correzione.
+- Il primo rilascio `b7c78b4` aveva applicato la fascia ai soli feriali dal 07/12. CI `47501160715` verde Linux e Windows e Netlify `6b13d05f30b2c55e3ca66576` verificato insieme a Segnalazioni. Il salvataggio e l’approvazione restano azioni Admin.
+- Build e 933/933 test verdi in copia isolata, otto test con loopback eseguiti separatamente. DOM Node verifica tutte le mattine della bozza mista di dicembre, le fasce pomeridiane e il confronto storico.
 
 ## Segnalazioni, allegati nel dettaglio —04/12, pubblicato il 05/12
 

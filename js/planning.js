@@ -105,7 +105,7 @@
         }
         // Documento e versione CAS cambiano insieme, solo dopo la validazione completa.
         const corrected = nextRow
-          ? Core.correctDecemberMatteoWeekdays(Core.correctNovemberMatteoSaturdays(nextDocument))
+          ? Core.correctDecemberMatteoMornings(Core.correctNovemberMatteoSaturdays(nextDocument))
           : nextDocument;
         row = nextRow; documentData = corrected; dirty = !row || corrected !== nextDocument;
         renderCalendar(); $('planningAudit').replaceChildren();
@@ -113,7 +113,7 @@
           const p=document.createElement('p');p.textContent=`${new Date(audit.created_at).toLocaleString('it-IT',{timeZone:'Europe/Rome'})} · ${audit.azione} · versione ${audit.versione}`;$('planningAudit').append(p);
         }
         if (corrected !== nextDocument) {
-          const correction = value === '2026-11' ? 'Sabati di Matteo corretti alle 09:00' : 'Mattine feriali di Matteo aggiornate a 09:00–12:00';
+          const correction = value === '2026-11' ? 'Sabati di Matteo corretti alle 09:00' : 'Mattine di Matteo aggiornate a 09:00–12:00';
           status(`${correction} nella bozza. Salva per conservare la modifica o approva per condividerla.`);
         }
         else status(row ? `Mese caricato. ${row.pubblicato_at ? 'Ultima approvazione: '+new Date(row.pubblicato_at).toLocaleString('it-IT',{timeZone:'Europe/Rome'}) : 'Non ancora pubblicato ai dipendenti.'}` : 'Nuovo mese: scegli l’alternanza, controlla i turni e salva la bozza.');

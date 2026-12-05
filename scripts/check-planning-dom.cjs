@@ -33,7 +33,7 @@ async function setup(admin,state){
  const cell=(date,employee='matteo')=>$('planningCalendar').querySelector(`[data-day="${date}"][data-employee="${employee}"]`).parentElement;
  assert.equal(cell('2026-11-03').className,'planning-variation');
  assert.equal(cell('2026-11-03','isabella').className,'');
- assert.match(cell('2026-11-07').textContent,/09:00-12:30/);
+ assert.match(cell('2026-11-07').textContent,/09:00-12:00/);
  assert.equal(cell('2026-11-07').className,'');
  const hoursRow=$('hoursTable').querySelector('[data-day="2026-11-03"]').closest('tr');
  assert.deepEqual([...hoursRow.children].map(c=>c.className),['','','planning-variation','planning-variation','','','planning-variation','']);
@@ -50,7 +50,7 @@ async function setup(admin,state){
  await click(document.querySelector('[data-day="2026-11-04"][data-employee="matteo"]'));$('daySlots').value='12:30-09:30';$('dayForm').dispatchEvent(new window.Event('submit',{cancelable:true}));await settle();assert.ok($('dayError').textContent);$('dayDialog').close();
  const personal=await setup(false,state);const table=personal.document.getElementById('personalTable');assert.equal(table.querySelectorAll('tbody tr').length,30);assert.ok(table.textContent.includes('Assenza 1:00'));assert.ok(!table.textContent.includes('CODICE-TEST'));assert.ok(!table.textContent.includes('Vincenzo'));assert.ok(!table.textContent.includes('malattia'));assert.ok(table.textContent.includes('Formazione - Via Roma 10'));assert.ok(!table.textContent.includes('SOLO-ADMIN'));assert.equal(table.querySelector('img'),null);
  assert.equal(table.querySelectorAll('td.planning-variation').length,2);
- const oldConfig=Core.defaultConfig();oldConfig.employees[0].week[6][0][0]='09:30';
+ const oldConfig=Core.defaultConfig();oldConfig.employees[0].week[6][0]=['09:30','12:30'];
  const legacy=Core.generate('2026-11',oldConfig,'matteo');
  for(const day of legacy.entries) delete day.regularSlots;
  const legacyState={row:{versione:10,pubblicato_versione:8,bozza:legacy,pubblicato:Core.clone(legacy)},requests:[]};
@@ -63,16 +63,22 @@ async function setup(admin,state){
  assert.equal(legacyState.row.pubblicato_versione,8);
  assert.equal(legacyState.row.pubblicato.entries.find(e=>e.date==='2026-11-14'&&e.employeeId==='matteo').slots[0][0],'09:30');
  const previousConfig=Core.defaultConfig();for(let wd=1;wd<=5;wd++)previousConfig.employees[0].week[wd][0]=['09:30','12:30'];
+ previousConfig.employees[0].week[6][0]=['09:00','12:30'];
  const december=Core.generate('2026-12',Core.operationalConfig(previousConfig,'2026-12'));
- const decemberState={row:null,monthRows:{'2026-12':{versione:1,bozza:december}},requests:[]};
+ for(const day of december.entries){
+   if(day.employeeId==='matteo'&&day.date>='2026-12-07'&&[1,2,3,4,5].includes(Core.weekday(day.date))){
+     day.slots[0]=['09:00','12:00'];day.regularSlots[0]=['09:00','12:00'];
+   }
+ }
+ const decemberState={row:null,monthRows:{'2026-12':{versione:2,bozza:december}},requests:[]};
  const current=await setup(true,decemberState),currentDoc=current.document;
  currentDoc.getElementById('planningMonth').value='2026-12';
  currentDoc.getElementById('loadMonth').dispatchEvent(new current.window.Event('click'));await settle();
- assert.match(currentDoc.getElementById('planningStatus').textContent,/Mattine feriali di Matteo aggiornate/);
+ assert.match(currentDoc.getElementById('planningStatus').textContent,/Mattine di Matteo aggiornate/);
  const decemberCell=date=>currentDoc.querySelector(`[data-day="2026-12-${date}"][data-employee="matteo"]`);
- assert.match(decemberCell('07').textContent,/^09:00-12:00 /);
- assert.match(decemberCell('04').textContent,/^09:30-12:30 /);
- assert.match(decemberCell('05').textContent,/^09:00-12:30 /);
+ for(const day of december.entries.filter(d=>d.employeeId==='matteo'&&Core.weekday(d.date)!==0)){
+   assert.match(decemberCell(day.date.slice(8)).textContent,/^09:00-12:00 /);
+ }
  assert.equal(decemberCell('07').parentElement.className,'');
  assert.equal(currentDoc.getElementById('saveMonth').disabled,false);
  assert.ok(!decemberState.requests.some(p=>p.action==='save'||p.action==='publish'));
