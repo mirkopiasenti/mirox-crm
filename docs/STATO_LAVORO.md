@@ -2,10 +2,11 @@
 
 Aggiornato:2026-12-05. Promemoria di ripresa; non autorizza push, attivazioni o ripresa di attività sospese. Dettagli tecnici in AGENTS/README/databaseREADME e nelle guide citate.
 
-## Personale, chiusure con trattino —05/12
+## Personale, chiusure con trattino —05/12, pubblicato
 
 - La casella dell’orario delle giornate chiuse mostra solo `-` con lo sfondo normale nel calendario Admin, nella vista personale e nei PDF. Previste e Ordinarie della scheda ore mostrano il trattino e le ore extra registrate conservano il proprio valore. Il nome della festività resta associato al giorno.
 - Build e 933/933 test verdi in copia isolata, otto test con loopback eseguiti separatamente. DOM Node verifica il salvataggio del flag e la resa in calendario, schede ore e vista personale. Verificate quattro pagine PDF sintetiche con Natale e Santo Stefano chiusi e permesso il giorno precedente.
+- Push su richiesta con `618ba58` su main. CI `47506150088` verde Linux e Windows, Netlify `6b13ddfa4df97a455c57c9ff` online. SHA, due pagine nelle varianti con e senza .html, tre asset identici alla build e API Personale 401 senza login verificati via HTTPS.
 
 ## Personale, mattine di Matteo —05/12, rettifica pubblicata
 
